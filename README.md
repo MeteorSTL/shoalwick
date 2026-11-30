@@ -34,7 +34,10 @@ sound is in `game/`, and the art is drawn and the sound synthesised in code.
 | E | Eat |
 | F | Stoke the nearest fire with driftwood |
 | T | Light a torch |
+| Q | Toss raw fish at the cursor to distract Mistlings |
 | Esc | Pause |
+
+Rain and darkness drain warmth. Stay near a lit fire or lantern to warm up. Cook or dry raw fish before it spoils.
 
 ## Layout
 

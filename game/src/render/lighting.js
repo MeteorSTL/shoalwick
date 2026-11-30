@@ -21,8 +21,8 @@ function getAmbientOverlay(time) {
   }
   if (phase === 'dusk') {
     // Kept strictly <= 0.38 so dusk cover screenshots stay crisp, vivid, and never muddy.
-    const alpha = 0.06 + p * 0.32;
-    return { r: 46, g: 24, b: 36, alpha, warmWash: 0.12 * (1 - p * 0.4) };
+    const alpha = 0.08 + p * 0.30;
+    return { r: 54, g: 24, b: 36, alpha, warmWash: 0.18 * (1 - p * 0.3) };
   }
   if (phase === 'night') {
     const rise = Math.min(1, p * 4);
@@ -113,28 +113,57 @@ export function drawLightingAndFog(ctx, state, camera, lightingLayer, viewWidth,
     ctx.restore();
   }
 
-  // 3. Warm incandescent bloom halos on lights (readable in both dusk & night!)
+  // 3. Rich hearth amber warmth + incandescent core halos (gives true warm-amber vs cold-teal contrast!)
   if (state.lights.length > 0) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const boost = state.time.phase === 'day' ? 0.14 : state.time.phase === 'dusk' ? 0.34 : 0.44;
+    const isDay = state.time.phase === 'day';
+    const isDusk = state.time.phase === 'dusk';
+    const warmTint = isDay ? 0.10 : isDusk ? 0.25 : 0.28;
+    const coreBoost = isDay ? 0.14 : isDusk ? 0.34 : 0.42;
     const mistyExpand = state.weather.kind === 'fog' ? 1.16 : 1;
 
+    // Pass A: warm amber-orange surface wash (source-over prevents olive washout on green turf)
+    ctx.save();
     for (const light of state.lights) {
       const pos = worldToScreen(camera, light.x, light.y, viewWidth, viewHeight);
       const isLantern = light.kind === 'lantern';
       const flicker = isLantern ? 1 : 1 + Math.sin(elapsed * 12 + (light.id || 1)) * 0.03;
       const r = light.radius * camera.zoom * flicker * mistyExpand;
 
-      const grad = ctx.createRadialGradient(pos.x, pos.y, r * 0.05, pos.x, pos.y, r);
+      const tintGrad = ctx.createRadialGradient(pos.x, pos.y, r * 0.04, pos.x, pos.y, r);
       if (isLantern) {
-        grad.addColorStop(0, `rgba(255, 242, 184, ${boost})`);
-        grad.addColorStop(0.55, `rgba(245, 182, 72, ${boost * 0.42})`);
-        grad.addColorStop(1, 'rgba(245, 182, 72, 0)');
+        tintGrad.addColorStop(0, `rgba(255, 214, 112, ${warmTint * 0.9})`);
+        tintGrad.addColorStop(0.55, `rgba(238, 158, 54, ${warmTint * 0.45})`);
+        tintGrad.addColorStop(1, 'rgba(220, 120, 36, 0)');
       } else {
-        grad.addColorStop(0, `rgba(255, 198, 96, ${boost})`);
-        grad.addColorStop(0.5, `rgba(232, 118, 38, ${boost * 0.45})`);
-        grad.addColorStop(1, 'rgba(180, 68, 22, 0)');
+        tintGrad.addColorStop(0, `rgba(255, 168, 62, ${warmTint})`);
+        tintGrad.addColorStop(0.5, `rgba(232, 110, 34, ${warmTint * 0.52})`);
+        tintGrad.addColorStop(1, 'rgba(180, 62, 18, 0)');
+      }
+      ctx.fillStyle = tintGrad;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Pass B: bright incandescent screen bloom around flame cores
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const light of state.lights) {
+      const pos = worldToScreen(camera, light.x, light.y, viewWidth, viewHeight);
+      const isLantern = light.kind === 'lantern';
+      const flicker = isLantern ? 1 : 1 + Math.sin(elapsed * 12 + (light.id || 1)) * 0.03;
+      const r = light.radius * 0.88 * camera.zoom * flicker * mistyExpand;
+
+      const grad = ctx.createRadialGradient(pos.x, pos.y, r * 0.04, pos.x, pos.y, r);
+      if (isLantern) {
+        grad.addColorStop(0, `rgba(255, 238, 168, ${coreBoost})`);
+        grad.addColorStop(0.55, `rgba(245, 174, 62, ${coreBoost * 0.36})`);
+        grad.addColorStop(1, 'rgba(245, 174, 62, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(255, 188, 78, ${coreBoost})`);
+        grad.addColorStop(0.5, `rgba(236, 112, 34, ${coreBoost * 0.42})`);
+        grad.addColorStop(1, 'rgba(180, 62, 18, 0)');
       }
       ctx.fillStyle = grad;
       ctx.beginPath();

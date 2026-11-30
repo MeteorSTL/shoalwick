@@ -139,7 +139,8 @@ function coverScene(seed, view) {
   craftAndPlace(d, 'lantern', -70, -18);
   craftAndPlace(d, 'dryingRack', -30, 58);
   walkTo(d, home.x + 64, home.y, 120);
-  for (const dy of [-46, 0, 46]) craftAndPlace(d, 'palisade', 70, dy);
+  // An arc of stakes on the seaward side, every site inside the keeper's reach (82 px).
+  for (const [dx, dy] of [[62, -44], [72, 0], [62, 44]]) craftAndPlace(d, 'palisade', dx, dy);
   walkTo(d, home.x, home.y, 120);
   stock(d.state, 'spear', 1);
   stock(d.state, 'wood', 5);
