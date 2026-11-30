@@ -179,17 +179,19 @@ function dayScene(seed, view) {
     const { spawn } = d.state.world;
     const away = Math.hypot(drift.x - spawn.x, drift.y - spawn.y) || 1;
     walkTo(d, drift.x - (drift.x - spawn.x) / away * 34, drift.y - (drift.y - spawn.y) / away * 34, 1800);
+    // Then step beside the log, so its "+1" rises next to the keeper rather than over the hat.
+    walkTo(d, drift.x - 46, drift.y + 4, 120);
   }
   d.recording = true;
   snapCamera(d.camera, d.state, view.width, view.height);
-  if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
-  // Long enough for the first "+1" to float clear before the second pickup lands.
-  record(d, 34);
   const fish = d.state.resources.find((entry) => entry.kind === 'fish' && entry.remaining > 0 &&
     Math.hypot(entry.x - d.state.player.x, entry.y - d.state.player.y) < 80);
-  if (fish) step(d, { actions: [{ type: 'interact', x: fish.x, y: fish.y }] });
-  else if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
-  record(d, 14);
+  if (fish) {
+    step(d, { actions: [{ type: 'interact', x: fish.x, y: fish.y }] });
+    record(d, 30);
+  }
+  if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
+  record(d, 18);
   return d;
 }
 
