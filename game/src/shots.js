@@ -183,7 +183,8 @@ function dayScene(seed, view) {
   d.recording = true;
   snapCamera(d.camera, d.state, view.width, view.height);
   if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
-  record(d, 12);
+  // Long enough for the first "+1" to float clear before the second pickup lands.
+  record(d, 34);
   const fish = d.state.resources.find((entry) => entry.kind === 'fish' && entry.remaining > 0 &&
     Math.hypot(entry.x - d.state.player.x, entry.y - d.state.player.y) < 80);
   if (fish) step(d, { actions: [{ type: 'interact', x: fish.x, y: fish.y }] });
