@@ -1,6 +1,7 @@
 // Weathered brass & slate nautical HUD: vitals, day/night compass, fire status, 8-slot hotbar, and crafting drawer.
 
 import { INVENTORY_SLOTS, ITEMS, RECIPES, SURVIVOR } from '../config.js';
+import { canCraft } from '../systems/crafting.js';
 import { countItem } from '../systems/inventory.js';
 
 const FONT_SERIF = 'Georgia, "Palatino Linotype", serif';
@@ -674,13 +675,6 @@ function drawHotbar(ctx, state, layout) {
   }
 }
 
-function canAffordRecipe(state, recipe) {
-  for (const [item, need] of Object.entries(recipe.cost)) {
-    if (countItem(state.inventory, item) < need) return false;
-  }
-  return true;
-}
-
 function drawCraftDrawer(ctx, state, rect) {
   drawBrassPanel(ctx, rect.x, rect.y, rect.w, rect.h);
 
@@ -694,7 +688,7 @@ function drawCraftDrawer(ctx, state, rect) {
   let rowY = rect.y + 36;
   for (const id of rect.recipeIds) {
     const recipe = RECIPES[id];
-    const affordable = canAffordRecipe(state, recipe);
+    const affordable = canCraft(state.inventory, id);
 
     ctx.fillStyle = affordable ? 'rgba(34, 54, 46, 0.85)' : 'rgba(18, 28, 36, 0.72)';
     ctx.strokeStyle = affordable ? '#7EC98A' : '#3E4C57';

@@ -106,6 +106,20 @@ export function ingestEvents(sys, state, camera = null) {
         if (camera) addCameraShake(camera, isLurker ? 5 : 3);
         break;
       }
+      case 'slam': {
+        const chipColor = ev.kind === 'palisade' || ev.kind === 'dryingRack' ? '#C49462' : '#9AA6B2';
+        spawnBurst(sys, ev.x, ev.y, 11, chipColor, 32, 98, 2.4, 4.8, 0.28, 0.56, 48);
+        spawnBurst(sys, ev.x, ev.y, 5, '#FF6B93', 20, 62, 2, 3.6, 0.2, 0.4, 0);
+        if (ev.amount) {
+          addFloatingText(sys, ev.x, ev.y - 16, `-${Math.round(ev.amount)}`, '#FF94A8');
+        }
+        if (camera) addCameraShake(camera, 6.5);
+        break;
+      }
+      case 'hiss': {
+        spawnBurst(sys, ev.x, ev.y, 9, '#9CF7EE', 28, 80, 1.8, 3.4, 0.22, 0.42, 0);
+        break;
+      }
       case 'break': {
         const color = ev.kind === 'palisade' || ev.kind === 'dryingRack' ? '#B88958' : '#8E99A6';
         spawnBurst(sys, ev.x, ev.y, 14, color, 28, 92, 2.5, 5, 0.35, 0.65, 50);
@@ -129,8 +143,9 @@ export function ingestEvents(sys, state, camera = null) {
         break;
       }
       case 'cook': {
+        const cookedLabel = ev.item === 'driedFish' ? 'DRIED FISH' : 'COOKED FISH';
         spawnBurst(sys, ev.x, ev.y - 6, 8, '#FFE5A0', 10, 36, 2, 3.5, 0.35, 0.7, -30);
-        addFloatingText(sys, ev.x, ev.y - 16, 'COOKED FISH', '#FFE08A');
+        addFloatingText(sys, ev.x, ev.y - 16, cookedLabel, '#FFE08A');
         break;
       }
       case 'eat': {

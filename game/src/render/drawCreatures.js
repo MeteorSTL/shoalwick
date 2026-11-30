@@ -1,12 +1,15 @@
 // Distinct procedural creatures (Mistling & Lurker), piercing fog-eyes, and off-screen threat indicators.
 
+import { CREATURES } from '../config.js';
 import { worldToScreen } from './camera.js';
 
 function creatureHeading(c, state) {
+  if (Number.isFinite(c.angle)) return c.angle;
+
   let targetX = state.player.x;
   let targetY = state.player.y;
 
-  // Lurkers face nearest building if closer than player
+  // Fallback heading if angle is absent
   if (c.kind === 'lurker' && state.buildings.length > 0) {
     let bestD = Math.hypot(targetX - c.x, targetY - c.y);
     for (const b of state.buildings) {
@@ -20,13 +23,15 @@ function creatureHeading(c, state) {
   }
 
   let angle = Math.atan2(targetY - c.y, targetX - c.x);
-  if (c.fleeing) angle += Math.PI;
+  if (c.fleeing || c.aiState === 'flee') angle += Math.PI;
   return angle;
 }
 
 function drawMistling(ctx, c, angle, elapsed) {
   const pulse = Math.sin(elapsed * 8 + c.id * 1.7);
   const scale = Math.max(1.15, (c.radius || 10) / 10);
+  const fleeing = Boolean(c.fleeing || c.aiState === 'flee');
+  const hitFlash = (c.hitTimer || 0) > 0.05;
 
   ctx.save();
   ctx.translate(c.x, c.y);
@@ -43,9 +48,13 @@ function drawMistling(ctx, c, angle, elapsed) {
   const tails = [-4.5, 0, 4.5];
   for (let i = 0; i < tails.length; i += 1) {
     const ty = tails[i];
-    const wave = Math.sin(elapsed * 10 + c.id + i * 1.4) * (c.fleeing ? 4.2 : 2.6);
+    const wave = Math.sin(elapsed * 10 + c.id + i * 1.4) * (fleeing ? 4.2 : 2.6);
     const len = i === 1 ? 18 : 14;
-    ctx.strokeStyle = c.fleeing ? 'rgba(176, 255, 248, 0.72)' : 'rgba(109, 228, 214, 0.58)';
+    ctx.strokeStyle = hitFlash
+      ? 'rgba(255, 255, 255, 0.85)'
+      : fleeing
+        ? 'rgba(176, 255, 248, 0.78)'
+        : 'rgba(109, 228, 214, 0.58)';
     ctx.lineWidth = i === 1 ? 3 : 2.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -55,7 +64,7 @@ function drawMistling(ctx, c, angle, elapsed) {
   }
 
   // Translucent spectral cyan outer mantle with crescent horns
-  ctx.fillStyle = c.fleeing ? '#9CF7EE' : '#5FD4C7';
+  ctx.fillStyle = hitFlash ? '#FFFFFF' : fleeing ? '#9CF7EE' : '#5FD4C7';
   ctx.strokeStyle = '#0D2A32';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -71,7 +80,7 @@ function drawMistling(ctx, c, angle, elapsed) {
   ctx.stroke();
 
   // Dark hollow abyssal core
-  ctx.fillStyle = '#0D242C';
+  ctx.fillStyle = hitFlash ? '#D9FFFB' : '#0D242C';
   ctx.beginPath();
   ctx.ellipse(2, 0, 5.8 + pulse * 0.4, 4.2, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -89,7 +98,10 @@ function drawMistling(ctx, c, angle, elapsed) {
 function drawLurker(ctx, c, angle, elapsed) {
   const stomp = Math.sin(elapsed * 5 + c.id * 1.3);
   const scale = Math.max(1.22, (c.radius || 17) / 17);
-  const windup = c.attackCooldown > 0.9 ? (c.attackCooldown - 0.9) * 1.4 : 0;
+  const windupMax = CREATURES.lurker.slamWindup || 0.42;
+  // tellTimer counts down from slamWindup -> 0 while winding up a slam
+  const windup = (c.tellTimer || 0) > 0 ? Math.max(0.15, 1 - c.tellTimer / windupMax) : 0;
+  const hitFlash = (c.hitTimer || 0) > 0.05;
 
   ctx.save();
   ctx.translate(c.x, c.y);
@@ -102,14 +114,18 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.ellipse(-2, 6, 22, 16, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Telegraph attack wedge when winding up a slam
-  if (windup > 0.08) {
-    ctx.fillStyle = `rgba(255, 79, 123, ${Math.min(0.32, windup * 0.45)})`;
+  // Telegraph crimson slam wedge oriented along c.angle when tellTimer > 0
+  if (windup > 0) {
+    const wedgeAlpha = 0.16 + windup * 0.28;
+    ctx.fillStyle = `rgba(255, 79, 123, ${wedgeAlpha})`;
+    ctx.strokeStyle = `rgba(255, 130, 162, ${0.45 + windup * 0.45})`;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(8, 0);
-    ctx.arc(8, 0, 26, -0.55, 0.55);
+    ctx.arc(8, 0, 22 + windup * 10, -0.58, 0.58);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
   }
 
   // Four articulated stubby siege legs
@@ -128,14 +144,14 @@ function drawLurker(ctx, c, angle, elapsed) {
     ctx.stroke();
   }
 
-  // Two massive curved ramming pincer arms
-  const clawPull = windup * 4;
+  // Two massive curved ramming pincer arms (pull back smoothly during tellTimer windup)
+  const clawPull = windup * 5.5;
   for (const side of [-1, 1]) {
     ctx.save();
     ctx.translate(8 - clawPull, side * 12);
-    ctx.rotate(side * (-0.28 + windup * 0.35));
+    ctx.rotate(side * (-0.28 + windup * 0.42));
 
-    ctx.fillStyle = '#3E2747';
+    ctx.fillStyle = hitFlash ? '#F5D6E0' : '#3E2747';
     ctx.strokeStyle = '#150B1A';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -147,7 +163,7 @@ function drawLurker(ctx, c, angle, elapsed) {
     ctx.stroke();
 
     // Jagged pale-violet claw ridge
-    ctx.strokeStyle = '#8F739C';
+    ctx.strokeStyle = hitFlash ? '#FFFFFF' : '#8F739C';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(2, -3 * side);
@@ -157,7 +173,7 @@ function drawLurker(ctx, c, angle, elapsed) {
   }
 
   // Broad barnacle-crusted carapace
-  ctx.fillStyle = '#2B1A33';
+  ctx.fillStyle = hitFlash ? '#FFEBF2' : '#2B1A33';
   ctx.strokeStyle = '#120A17';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -174,7 +190,7 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.stroke();
 
   // Layered armored dorsal plates (barnacle slate)
-  ctx.fillStyle = '#5D4866';
+  ctx.fillStyle = hitFlash ? '#FFFFFF' : '#5D4866';
   ctx.beginPath();
   ctx.moveTo(6, 0);
   ctx.lineTo(1, -10);
@@ -185,9 +201,9 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.closePath();
   ctx.fill();
 
-  // Glowing cracked crimson dorsal fissure
-  ctx.strokeStyle = '#D93460';
-  ctx.lineWidth = 2;
+  // Glowing cracked crimson dorsal fissure (pulses brighter during slam windup)
+  ctx.strokeStyle = windup > 0 ? '#FF5E88' : '#D93460';
+  ctx.lineWidth = windup > 0 ? 2.6 : 2;
   ctx.beginPath();
   ctx.moveTo(-11, 0);
   ctx.lineTo(-2, -3);

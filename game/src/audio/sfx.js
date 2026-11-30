@@ -179,6 +179,13 @@ export function playEventSounds(audio, state) {
         playTone(audio, { type: 'sine', freqStart: 170, freqEnd: 52, duration: 0.12, gain: 0.28 });
         playNoiseBurst(audio, { freq: 1400, freqEnd: 420, q: 1.1, duration: 0.1, gain: 0.2 });
         break;
+      case 'slam':
+        playTone(audio, { type: 'sine', freqStart: 64, freqEnd: 26, duration: 0.22, gain: 0.32 });
+        playNoiseBurst(audio, { freq: 540, freqEnd: 160, q: 1.0, duration: 0.18, gain: 0.28 });
+        break;
+      case 'hiss':
+        playNoiseBurst(audio, { freq: 2600, freqEnd: 1850, q: 5.5, duration: 0.18, gain: 0.16 });
+        break;
       case 'break':
         playTone(audio, { type: 'sawtooth', freqStart: 110, freqEnd: 38, duration: 0.18, gain: 0.22 });
         playNoiseBurst(audio, { freq: 620, freqEnd: 180, q: 0.9, duration: 0.22, gain: 0.26 });
@@ -233,7 +240,8 @@ export function updateAmbience(audio, state, dt = 1 / 60) {
   if (!audio.ctx || audio.muted) return;
   const now = audio.ctx.currentTime;
 
-  const targetRain = state.weather?.kind === 'rain' ? 0.14 : 0;
+  const weatherIntensity = Number.isFinite(state.weather?.intensity) ? state.weather.intensity : 0.75;
+  const targetRain = state.weather?.kind === 'rain' ? 0.16 * Math.max(0.25, weatherIntensity) : 0;
   audio.rainGain.gain.setTargetAtTime(targetRain, now, 0.35);
 
   const isDark = state.time.phase === 'night' || state.time.phase === 'dusk';

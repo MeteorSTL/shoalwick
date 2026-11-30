@@ -1,6 +1,6 @@
 // Procedural coastal island terrain, gatherable resources, player structures, and the Wick-Keeper.
 
-import { BUILDINGS, ITEMS } from '../config.js';
+import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
 
 function hash2d(x, y, seed) {
   let h = (x * 374761393 + y * 668265263 + (seed >>> 0) * 1442695041) | 0;
@@ -468,7 +468,16 @@ function drawMistglassNode(ctx, x, y, remaining, elapsed, id) {
 
 export function drawResources(ctx, state) {
   const elapsed = state.time.elapsed;
+  const maxWobble = VISUAL_TIMING.gather || 0.2;
   for (const r of state.resources) {
+    const wob = (r.wobbleTimer || 0) > 0 ? r.wobbleTimer / maxWobble : 0;
+    if (wob > 0) {
+      ctx.save();
+      const s = Math.sin(wob * Math.PI * 3) * 0.16 * wob;
+      ctx.translate(r.x, r.y);
+      ctx.scale(1 + s, 1 - s);
+      ctx.translate(-r.x, -r.y);
+    }
     switch (r.kind) {
       case 'wood':
         drawWoodNode(ctx, r.x, r.y, r.remaining, r.id);
@@ -490,6 +499,9 @@ export function drawResources(ctx, state) {
         break;
       default:
         break;
+    }
+    if (wob > 0) {
+      ctx.restore();
     }
   }
 }
@@ -575,6 +587,23 @@ function drawCampfire(ctx, b, elapsed) {
     ctx.beginPath();
     ctx.arc(0, 0, 6, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Roasting fish skewer cue when cookingTimer > 0
+  if ((b.cookingTimer || 0) > 0 && fuelRatio > 0) {
+    ctx.strokeStyle = '#6E4B2B';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, -10);
+    ctx.lineTo(11, -10);
+    ctx.stroke();
+    ctx.fillStyle = '#E89D48';
+    ctx.strokeStyle = '#4A2408';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 5.5, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -763,7 +792,14 @@ function drawDryingRack(ctx, b, elapsed) {
 
 export function drawBuildings(ctx, state) {
   const elapsed = state.time.elapsed;
+  const maxHit = VISUAL_TIMING.hit || 0.18;
   for (const b of state.buildings) {
+    const hit = (b.hitTimer || 0) > 0 ? b.hitTimer / maxHit : 0;
+    if (hit > 0) {
+      ctx.save();
+      const jx = Math.sin(hit * Math.PI * 5) * 2.5 * hit;
+      ctx.translate(jx, 0);
+    }
     switch (b.kind) {
       case 'campfire':
         drawCampfire(ctx, b, elapsed);
@@ -779,6 +815,14 @@ export function drawBuildings(ctx, state) {
         break;
       default:
         break;
+    }
+    if (hit > 0) {
+      // Crisp brief impact flash overlay
+      ctx.fillStyle = `rgba(255, 232, 214, ${0.42 * hit})`;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, (b.radius || 16) + 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }
 }
@@ -830,8 +874,16 @@ export function drawPlayer(ctx, state) {
   const p = state.player;
   const elapsed = state.time.elapsed;
   const angle = Math.atan2(p.facingY || 0, p.facingX || 1);
-  const bob = p.moving ? Math.sin(elapsed * 14) * 1.8 : Math.sin(elapsed * 2.5) * 0.4;
-  const thrust = p.attackCooldown > 0.16 ? (p.attackCooldown - 0.16) * 28 : 0;
+  const bob = Number.isFinite(p.walkPhase) && p.moving
+    ? Math.sin(p.walkPhase * Math.PI * 2) * 1.9
+    : p.moving
+      ? Math.sin(elapsed * 14) * 1.8
+      : Math.sin(elapsed * 2.5) * 0.4;
+  const swingMax = VISUAL_TIMING.swing || 0.22;
+  const swingProgress = (p.swingTimer || 0) > 0 ? p.swingTimer / swingMax : 0;
+  const thrust = swingProgress > 0
+    ? Math.sin(swingProgress * Math.PI) * (p.swingKind === 'spear' ? 10 : 6)
+    : 0;
   const hurtFlash = p.hurtFor > 0.55;
   const hasSpear = playerHasSpear(state);
   const selected = state.inventory.slots[state.inventory.selected];

@@ -144,37 +144,51 @@ export function drawLightingAndFog(ctx, state, camera, lightingLayer, viewWidth,
     ctx.restore();
   }
 
-  // 4. Encroaching coastal Fog Wall framing screen perimeter during dusk/night/fog
-  const fogStrength = Math.max(state.time.fog || 0, state.weather.kind === 'fog' ? 0.55 : 0);
-  if (fogStrength > 0.14) {
-    drawFogPerimeter(ctx, state, fogStrength, viewWidth, viewHeight);
+  // 4. Encroaching coastal Fog Wall using world-space state.fog.radius around island center
+  const weatherIntensity = Number.isFinite(state.weather?.intensity) ? state.weather.intensity : 0;
+  const fogStrength = Math.max(state.time.fog || 0, state.weather.kind === 'fog' ? Math.max(0.55, weatherIntensity) : 0);
+  if (fogStrength > 0.12) {
+    drawFogPerimeter(ctx, state, camera, fogStrength, viewWidth, viewHeight);
   }
 }
 
-function drawFogPerimeter(ctx, state, fogStrength, viewWidth, viewHeight) {
+function drawFogPerimeter(ctx, state, camera, fogStrength, viewWidth, viewHeight) {
   const t = state.time.elapsed;
-  const intensity = Math.min(1, (fogStrength - 0.12) / 0.88);
-  const edgeDepth = 75 + intensity * 125;
+  const intensity = Math.min(1, (fogStrength - 0.1) / 0.9);
+  const spawn = state.world?.spawn || { x: state.player.x, y: state.player.y };
+  const centerScreen = worldToScreen(camera, spawn.x, spawn.y, viewWidth, viewHeight);
+  const worldFogRadius = Number.isFinite(state.fog?.radius) ? state.fog.radius : 420;
+  const innerR = Math.max(60, worldFogRadius * camera.zoom);
+  const outerR = innerR + 180 * camera.zoom;
 
   ctx.save();
-  // Deep teal-slate fog vignette along screen edges (leaves center bright and crisp!)
-  const rad = Math.max(viewWidth, viewHeight) * 0.65;
-  const inner = Math.max(120, rad - edgeDepth * 1.45);
-  const vGrad = ctx.createRadialGradient(
-    viewWidth * 0.46,
-    viewHeight * 0.5,
-    inner,
-    viewWidth * 0.5,
-    viewHeight * 0.5,
-    rad,
-  );
-  vGrad.addColorStop(0, 'rgba(20, 50, 62, 0)');
-  vGrad.addColorStop(0.65, `rgba(24, 58, 70, ${0.24 * intensity})`);
-  vGrad.addColorStop(1, `rgba(18, 46, 58, ${0.62 * intensity})`);
-  ctx.fillStyle = vGrad;
+  // World-aligned encroaching coastal fog wall outside state.fog.radius
+  const wGrad = ctx.createRadialGradient(centerScreen.x, centerScreen.y, innerR * 0.78, centerScreen.x, centerScreen.y, outerR);
+  wGrad.addColorStop(0, 'rgba(20, 50, 62, 0)');
+  wGrad.addColorStop(0.45, `rgba(28, 66, 78, ${0.26 * intensity})`);
+  wGrad.addColorStop(1, `rgba(15, 40, 52, ${0.68 * intensity})`);
+  ctx.fillStyle = wGrad;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-  // Rolling mist ribbons curling along the fog perimeter
+  // Subtle curling luminous crest rim right along the advancing fog radius
+  if (intensity > 0.22) {
+    ctx.strokeStyle = `rgba(116, 174, 184, ${0.24 * intensity})`;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    const steps = 40;
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const wave = Math.sin(a * 7 + t * 0.9) * 10 + Math.cos(a * 11 - t * 1.3) * 6;
+      const rx = centerScreen.x + Math.cos(a) * (innerR + wave);
+      const ry = centerScreen.y + Math.sin(a) * (innerR + wave);
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Rolling mist ribbons curling along the top/bottom fog edges
   const ribbonCount = state.weather.kind === 'fog' ? 7 : 5;
   for (let i = 0; i < ribbonCount; i += 1) {
     const dir = i % 2 === 0 ? 1 : -1;
@@ -196,20 +210,21 @@ function drawFogPerimeter(ctx, state, fogStrength, viewWidth, viewHeight) {
 
 export function drawWeather(ctx, state, viewWidth, viewHeight) {
   const kind = state.weather?.kind || 'clear';
+  const weight = Number.isFinite(state.weather?.intensity) && state.weather.intensity > 0 ? state.weather.intensity : 0.7;
   const t = state.time.elapsed;
 
   if (kind === 'rain') {
     ctx.save();
     // Subtle cool squall wash
-    ctx.fillStyle = 'rgba(18, 42, 58, 0.12)';
+    ctx.fillStyle = `rgba(18, 42, 58, ${0.14 * weight})`;
     ctx.fillRect(0, 0, viewWidth, viewHeight);
 
     // Slanted silver-blue rain streaks (deterministic per elapsed time)
-    ctx.strokeStyle = 'rgba(184, 218, 232, 0.46)';
+    ctx.strokeStyle = `rgba(184, 218, 232, ${0.52 * weight})`;
     ctx.lineWidth = 1.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    const dropCount = 86;
+    const dropCount = Math.round(48 + 52 * weight);
     for (let i = 0; i < dropCount; i += 1) {
       const seed = (i * 1973 + 9277) % 10000;
       const speed = 520 + (seed % 220);
@@ -228,7 +243,7 @@ export function drawWeather(ctx, state, viewWidth, viewHeight) {
       const cycle = (t * 1.8 + i * 0.31) % 1;
       const rx = ((i * 317 + 91) % Math.max(1, viewWidth - 100)) + 50;
       const ry = ((i * 211 + 67) % Math.max(1, viewHeight - 120)) + 60;
-      ctx.globalAlpha = (1 - cycle) * 0.45;
+      ctx.globalAlpha = (1 - cycle) * 0.45 * weight;
       ctx.beginPath();
       ctx.ellipse(rx, ry, 2 + cycle * 11, 1 + cycle * 5.5, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -244,7 +259,7 @@ export function drawWeather(ctx, state, viewWidth, viewHeight) {
       const x = ((t * (20 + i * 6) + i * 360) % (viewWidth + 400)) - 200;
       const y = 120 + i * (viewHeight * 0.21);
       const grad = ctx.createRadialGradient(x, y, 10, x, y, 190);
-      grad.addColorStop(0, 'rgba(166, 206, 212, 0.13)');
+      grad.addColorStop(0, `rgba(166, 206, 212, ${0.18 * weight})`);
       grad.addColorStop(1, 'rgba(110, 158, 166, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();

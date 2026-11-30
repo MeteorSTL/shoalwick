@@ -10,6 +10,7 @@ import { createParticleSystem, ingestEvents, updateParticles } from './render/pa
 import { createSceneCache, drawScene } from './render/scene.js';
 import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
 import { renderShot } from './shots.js';
+import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
 
 /** The logical canvas: every layout, HUD and screenshot is laid out at this size, then scaled to fit. */
 const VIEW = { width: 1280, height: 720 };
@@ -68,6 +69,7 @@ function absorbEvents(run, events) {
     else if (event.type === 'phase') statusLine.textContent = `Day ${event.day}, ${event.phase}.`;
   }
   ingestEvents(run.fx, state, run.camera);
+  playEventSounds(audio, state);
 }
 
 function startGame() {
@@ -81,6 +83,7 @@ function startGame() {
 function updatePlay(dt) {
   const { run } = game;
   const frame = drainInput(input);
+  if (frame.pressed.includes('KeyM')) setMuted(audio, !audio.muted);
   if (frame.pressed.includes('Escape') || frame.pressed.includes('KeyP')) {
     game.screen = 'paused';
     return;
@@ -98,6 +101,7 @@ function updatePlay(dt) {
   game.pending = queued;
   updateCamera(run.camera, run.state, VIEW.width, VIEW.height, dt, input.pointer.inside ? input.pointer : null);
   updateParticles(run.fx, run.state, dt);
+  updateAmbience(audio, run.state, dt);
   if (run.state.status === 'dead') {
     saveBest(run.state.time.nightsSurvived);
     game.screen = 'over';
@@ -155,6 +159,9 @@ fitCanvas();
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const input = createInput(canvas, VIEW);
+const audio = createAudio();
+// Browsers start sound only after a gesture: the first key or click opens the audio context.
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => unlockAudio(audio), { capture: true });
 const game = { screen: 'title', clock: 0, accumulator: 0, seed: DEFAULT_SEED, overAt: 0, pending: [], run: null };
 
 if (shot) {
