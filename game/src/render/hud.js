@@ -592,7 +592,7 @@ function drawCampStatusPanel(ctx, state, rect) {
   // Concise keybind legend (matches controls.js)
   ctx.font = `11px ${FONT_UI}`;
   ctx.fillStyle = '#A8BCC7';
-  ctx.fillText('WASD Move · LMB Act/Build', bx, rect.y + 52);
+  ctx.fillText('WASD Move · LMB Act · Q Bait', bx, rect.y + 52);
   ctx.fillText('C Craft · F Stoke · E Eat · T Torch', bx, rect.y + 66);
   ctx.restore();
 }
@@ -664,6 +664,18 @@ function drawHotbar(ctx, state, layout) {
 
     if (entry && entry.count > 0) {
       drawItemIcon(ctx, entry.item, s.x + s.w * 0.5, s.y + s.h * 0.5 - 1, 30);
+
+      // Raw fish freshness indicator bar when expiresAt is tracked
+      if (entry.item === 'fish' && Array.isArray(entry.expiresAt) && entry.expiresAt.length > 0) {
+        const now = Number.isFinite(state.inventory.elapsed) ? state.inventory.elapsed : state.time.elapsed;
+        const left = Math.max(0, entry.expiresAt[0] - now);
+        const ratio = Math.min(1, left / 66);
+        const barW = s.w - 14;
+        ctx.fillStyle = 'rgba(6, 10, 14, 0.8)';
+        ctx.fillRect(s.x + 7, s.y + s.h - 7, barW, 3);
+        ctx.fillStyle = ratio < 0.3 ? '#EB6054' : ratio < 0.6 ? '#E8AE4F' : '#7DD4E0';
+        ctx.fillRect(s.x + 7, s.y + s.h - 7, Math.max(2, barW * ratio), 3);
+      }
 
       // High-contrast quantity badge
       ctx.font = `12px ${FONT_UI}`;

@@ -170,22 +170,25 @@ function drawFogPerimeter(ctx, state, camera, fogStrength, viewWidth, viewHeight
   ctx.fillStyle = wGrad;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-  // Subtle curling luminous crest rim right along the advancing fog radius
-  if (intensity > 0.22) {
-    ctx.strokeStyle = `rgba(116, 174, 184, ${0.24 * intensity})`;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    const steps = 40;
-    for (let i = 0; i <= steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const wave = Math.sin(a * 7 + t * 0.9) * 10 + Math.cos(a * 11 - t * 1.3) * 6;
-      const rx = centerScreen.x + Math.cos(a) * (innerR + wave);
-      const ry = centerScreen.y + Math.sin(a) * (innerR + wave);
-      if (i === 0) ctx.moveTo(rx, ry);
-      else ctx.lineTo(rx, ry);
+  // Soft billowing mist puffs scattered organically along the advancing fog rim (no hard wireframe!)
+  if (intensity > 0.2) {
+    const puffCount = 24;
+    for (let i = 0; i < puffCount; i += 1) {
+      const a = (i / puffCount) * Math.PI * 2 + t * 0.035 * (i % 2 === 0 ? 1 : -1);
+      const radialWobble = Math.sin(a * 5 + t * 0.7 + i) * 18;
+      const px = centerScreen.x + Math.cos(a) * (innerR + 24 * camera.zoom + radialWobble);
+      const py = centerScreen.y + Math.sin(a) * (innerR + 24 * camera.zoom + radialWobble);
+      const puffR = (54 + (i % 3) * 18) * camera.zoom;
+
+      const pGrad = ctx.createRadialGradient(px, py, 6, px, py, puffR);
+      pGrad.addColorStop(0, `rgba(98, 152, 164, ${0.15 * intensity})`);
+      pGrad.addColorStop(0.55, `rgba(42, 86, 98, ${0.1 * intensity})`);
+      pGrad.addColorStop(1, 'rgba(22, 54, 66, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.arc(px, py, puffR, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.closePath();
-    ctx.stroke();
   }
 
   // Soft layered coastal mist wisps (organic blurred gradients, never hard ovals)

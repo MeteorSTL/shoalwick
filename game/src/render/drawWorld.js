@@ -148,7 +148,7 @@ export function createTerrainCache(world, seed = 1) {
     }
   }
 
-  // 4. Connected angular basalt cliff ledges (layered rock mass instead of bubble grid)
+  // 4. Organic jagged basalt crags (faceted layered stone outcrops, zero square grid bricks)
   const rockTiles = [];
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
@@ -156,49 +156,62 @@ export function createTerrainCache(world, seed = 1) {
     }
   }
 
-  // Base cliff drop-shadow
-  ctx.fillStyle = '#242C34';
-  for (const { col, row } of rockTiles) {
-    const cx = (col + 0.5) * ts;
-    const cy = (row + 0.5) * ts;
+  const traceCrag = (cx, cy, baseR, col, row, salt, squashY = 0.88) => {
+    const verts = 7;
     ctx.beginPath();
-    ctx.roundRect(cx - ts * 0.56 + 3, cy - ts * 0.52 + 5, ts * 1.12, ts * 1.08, 9);
-    ctx.fill();
-  }
-  // Connected basalt cliff wall
-  ctx.fillStyle = '#3E4852';
-  for (const { col, row } of rockTiles) {
-    const cx = (col + 0.5) * ts;
-    const cy = (row + 0.5) * ts;
-    ctx.beginPath();
-    ctx.roundRect(cx - ts * 0.56, cy - ts * 0.54, ts * 1.12, ts * 1.08, 8);
-    ctx.fill();
-  }
-  // Raised weathered basalt plateau surface
-  ctx.fillStyle = '#586470';
-  for (const { col, row } of rockTiles) {
-    const cx = (col + 0.5) * ts;
-    const cy = (row + 0.5) * ts;
-    ctx.beginPath();
-    ctx.roundRect(cx - ts * 0.5, cy - ts * 0.52, ts * 1.0, ts * 0.94, 7);
-    ctx.fill();
-  }
-  // Crisp sunlit ridge highlights & fissures on rock edges
-  for (const { col, row } of rockTiles) {
-    const cx = (col + 0.5) * ts;
-    const cy = (row + 0.5) * ts;
-    const r1 = hash2d(col, row, seed + 31);
-    if (tileKind(world, col, row - 1) !== 'rock') {
-      ctx.fillStyle = '#7A8896';
-      ctx.fillRect(cx - ts * 0.44, cy - ts * 0.48, ts * 0.88, 3.5);
+    for (let i = 0; i < verts; i += 1) {
+      const a = (i / verts) * Math.PI * 2 + hash2d(col, row, seed + salt) * 0.6;
+      const jitter = 0.78 + hash2d(col * 7 + i, row * 11 + salt, seed + 41) * 0.4;
+      const r = baseR * jitter;
+      const vx = cx + Math.cos(a) * r;
+      const vy = cy + Math.sin(a) * r * squashY;
+      if (i === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
     }
-    if (r1 > 0.52) {
-      ctx.strokeStyle = 'rgba(26, 32, 38, 0.55)';
+    ctx.closePath();
+  };
+
+  // Ground drop shadow under crag cluster
+  ctx.fillStyle = 'rgba(18, 25, 30, 0.52)';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts + (hash2d(col, row, seed + 42) - 0.5) * 6;
+    const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 43) - 0.5) * 6;
+    traceCrag(cx + 3, cy + 5, ts * 0.76, col, row, 44, 0.84);
+    ctx.fill();
+  }
+  // Dark basalt cliff base skirt
+  ctx.fillStyle = '#343E48';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts + (hash2d(col, row, seed + 42) - 0.5) * 6;
+    const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 43) - 0.5) * 6;
+    traceCrag(cx, cy + 2, ts * 0.72, col, row, 44, 0.86);
+    ctx.fill();
+  }
+  // Mid weathered slate ridge body
+  ctx.fillStyle = '#4E5A66';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts + (hash2d(col, row, seed + 42) - 0.5) * 6;
+    const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 43) - 0.5) * 6;
+    traceCrag(cx - 1, cy - 1, ts * 0.62, col, row, 45, 0.84);
+    ctx.fill();
+  }
+  // Sunlit faceted upper stone caps & subtle crag striations
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts + (hash2d(col, row, seed + 42) - 0.5) * 6;
+    const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 43) - 0.5) * 6;
+    const r1 = hash2d(col, row, seed + 46);
+    if (r1 > 0.25) {
+      ctx.fillStyle = '#6A7785';
+      traceCrag(cx - 3, cy - 3.5, ts * 0.36, col, row, 47, 0.78);
+      ctx.fill();
+    }
+    if (r1 > 0.58) {
+      ctx.strokeStyle = 'rgba(22, 28, 34, 0.42)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(cx - 7, cy - 3);
-      ctx.lineTo(cx + 2, cy + 1);
-      ctx.lineTo(cx + 8, cy - 4);
+      ctx.moveTo(cx - 8, cy + 1);
+      ctx.lineTo(cx + 1, cy - 2);
+      ctx.lineTo(cx + 7, cy + 3);
       ctx.stroke();
     }
   }

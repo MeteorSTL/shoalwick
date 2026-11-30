@@ -182,6 +182,17 @@ export function playEventSounds(audio, state) {
       case 'kill':
         playTone(audio, { type: 'triangle', freqStart: 340, freqEnd: 135, duration: 0.24, gain: 0.14 });
         break;
+      case 'kill':
+        playTone(audio, { type: 'triangle', freqStart: 420, freqEnd: 180, duration: 0.26, gain: 0.22 });
+        playTone(audio, { type: 'sine', freqStart: 780, freqEnd: 1046, duration: 0.22, gain: 0.14, delay: 0.06 });
+        playNoiseBurst(audio, { freq: 920, freqEnd: 320, q: 1.4, duration: 0.24, gain: 0.18 });
+        break;
+      case 'bait':
+        playNoiseBurst(audio, { freq: 1050, freqEnd: 460, q: 1.5, duration: 0.1, gain: 0.14 });
+        break;
+      case 'spoil':
+        playTone(audio, { type: 'sawtooth', freqStart: 210, freqEnd: 115, duration: 0.16, gain: 0.1 });
+        break;
       case 'slam':
         playTone(audio, { type: 'sine', freqStart: 64, freqEnd: 26, duration: 0.22, gain: 0.32 });
         playNoiseBurst(audio, { freq: 540, freqEnd: 160, q: 1.0, duration: 0.18, gain: 0.28 });

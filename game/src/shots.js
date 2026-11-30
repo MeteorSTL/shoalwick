@@ -3,7 +3,7 @@
 // and places with the same actions a player sends, keeps its fire fed and its belly full, and walks
 // with ordinary movement. The same seed always gives the same frame.
 
-import { COMBAT, CREATURES, RECIPES, STEP, WEATHER } from './config.js';
+import { COMBAT, CREATURES, RECIPES, STEP, SURVIVOR, WAVE, WEATHER } from './config.js';
 import { createState, stepSimulation } from './simulation.js';
 import { addItem, countItem } from './systems/inventory.js';
 import { createRng } from './rng.js';
@@ -131,7 +131,7 @@ function record(director, ticks, plan = () => ({})) {
   for (let tick = 0; tick < ticks; tick += 1) step(director, plan(tick));
 }
 
-/** Cover: day three, the fog rolling in at nightfall; a walled camp holds the light against both threats. */
+/** Cover: day three at late dusk. The first wave reaches a lit, walled camp. */
 function coverScene(seed, view) {
   const d = settle(createDirector(seed, view));
   waitUntil(d, at(3, 'dusk', 0.45));
@@ -147,11 +147,14 @@ function coverScene(seed, view) {
   stock(d.state, 'berries', 2);
   stock(d.state, 'torch', 1);
   select(d, 'spear');
-  waitUntil(d, at(3, 'night', 0.06));
+  waitUntil(d, at(3, 'dusk', WAVE.duskProgress + 0.01));
   snapCamera(d.camera, d.state, view.width, view.height, 70, 0);
   d.pointer = { x: view.width * 0.68, y: view.height * 0.5 };
-  record(d, 150, (tick) => ({ actions: tick === 0 ? [{ type: 'torch' }] : keepAlive(d) }));
-  gatherNear(d, 'wood');
+  record(d, 158, (tick) => ({ actions: tick === 0 ? [{ type: 'torch' }] : keepAlive(d) }));
+  const { player, resources } = d.state;
+  const driftwood = resources.find((node) => node.kind === 'wood' && node.remaining > 0 &&
+    Math.hypot(node.x - player.x, node.y - player.y) <= SURVIVOR.reach);
+  if (driftwood) step(d, { actions: [{ type: 'interact', x: driftwood.x, y: driftwood.y }] });
   record(d, 16);
   return d;
 }

@@ -31,7 +31,7 @@ function drawMistling(ctx, c, angle, elapsed) {
   const pulse = Math.sin(elapsed * 8 + c.id * 1.7);
   const scale = Math.max(1.15, (c.radius || 10) / 10);
   const fleeing = Boolean(c.fleeing || c.aiState === 'flee');
-  const hitFlash = (c.hitTimer || 0) > 0.05;
+  const hitAlpha = (c.hitTimer || 0) > 0.06 ? Math.min(0.45, (c.hitTimer || 0) * 2.5) : 0;
 
   ctx.save();
   ctx.translate(c.x, c.y);
@@ -50,11 +50,7 @@ function drawMistling(ctx, c, angle, elapsed) {
     const ty = tails[i];
     const wave = Math.sin(elapsed * 10 + c.id + i * 1.4) * (fleeing ? 4.2 : 2.6);
     const len = i === 1 ? 18 : 14;
-    ctx.strokeStyle = hitFlash
-      ? 'rgba(255, 255, 255, 0.85)'
-      : fleeing
-        ? 'rgba(176, 255, 248, 0.78)'
-        : 'rgba(109, 228, 214, 0.58)';
+    ctx.strokeStyle = fleeing ? 'rgba(176, 255, 248, 0.78)' : 'rgba(109, 228, 214, 0.58)';
     ctx.lineWidth = i === 1 ? 3 : 2.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -64,7 +60,7 @@ function drawMistling(ctx, c, angle, elapsed) {
   }
 
   // Translucent spectral cyan outer mantle with crescent horns
-  ctx.fillStyle = hitFlash ? '#FFFFFF' : fleeing ? '#9CF7EE' : '#5FD4C7';
+  ctx.fillStyle = fleeing ? '#9CF7EE' : '#5FD4C7';
   ctx.strokeStyle = '#0D2A32';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -79,8 +75,13 @@ function drawMistling(ctx, c, angle, elapsed) {
   ctx.fill();
   ctx.stroke();
 
+  if (hitAlpha > 0) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${hitAlpha})`;
+    ctx.fill();
+  }
+
   // Dark hollow abyssal core
-  ctx.fillStyle = hitFlash ? '#D9FFFB' : '#0D242C';
+  ctx.fillStyle = '#0D242C';
   ctx.beginPath();
   ctx.ellipse(2, 0, 5.8 + pulse * 0.4, 4.2, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -101,7 +102,8 @@ function drawLurker(ctx, c, angle, elapsed) {
   const windupMax = CREATURES.lurker.slamWindup || 0.42;
   // tellTimer counts down from slamWindup -> 0 while winding up a slam
   const windup = (c.tellTimer || 0) > 0 ? Math.max(0.15, 1 - c.tellTimer / windupMax) : 0;
-  const hitFlash = (c.hitTimer || 0) > 0.05;
+  // Translucent hit rim tint preserves dark-purple silhouette and crimson eyes on impact
+  const hitAlpha = (c.hitTimer || 0) > 0.06 ? Math.min(0.36, (c.hitTimer || 0) * 2.1) : 0;
 
   ctx.save();
   ctx.translate(c.x, c.y);
@@ -151,8 +153,8 @@ function drawLurker(ctx, c, angle, elapsed) {
     ctx.translate(8 - clawPull, side * 12);
     ctx.rotate(side * (-0.28 + windup * 0.42));
 
-    ctx.fillStyle = hitFlash ? '#F5D6E0' : '#3E2747';
-    ctx.strokeStyle = '#150B1A';
+    ctx.fillStyle = '#3E2747';
+    ctx.strokeStyle = hitAlpha > 0 ? '#FFD4E0' : '#150B1A';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-4, -3 * side);
@@ -161,9 +163,13 @@ function drawLurker(ctx, c, angle, elapsed) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    if (hitAlpha > 0) {
+      ctx.fillStyle = `rgba(255, 224, 234, ${hitAlpha})`;
+      ctx.fill();
+    }
 
     // Jagged pale-violet claw ridge
-    ctx.strokeStyle = hitFlash ? '#FFFFFF' : '#8F739C';
+    ctx.strokeStyle = '#8F739C';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(2, -3 * side);
@@ -172,10 +178,10 @@ function drawLurker(ctx, c, angle, elapsed) {
     ctx.restore();
   }
 
-  // Broad barnacle-crusted carapace
-  ctx.fillStyle = hitFlash ? '#FFEBF2' : '#2B1A33';
-  ctx.strokeStyle = '#120A17';
-  ctx.lineWidth = 2;
+  // Broad barnacle-crusted carapace (always retains deep plum identity!)
+  ctx.fillStyle = '#2B1A33';
+  ctx.strokeStyle = hitAlpha > 0 ? '#FFD4E0' : '#120A17';
+  ctx.lineWidth = hitAlpha > 0 ? 2.4 : 2;
   ctx.beginPath();
   ctx.moveTo(15, 0);
   ctx.lineTo(9, -14);
@@ -190,7 +196,7 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.stroke();
 
   // Layered armored dorsal plates (barnacle slate)
-  ctx.fillStyle = hitFlash ? '#FFFFFF' : '#5D4866';
+  ctx.fillStyle = '#5D4866';
   ctx.beginPath();
   ctx.moveTo(6, 0);
   ctx.lineTo(1, -10);
@@ -200,6 +206,21 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.lineTo(1, 10);
   ctx.closePath();
   ctx.fill();
+
+  if (hitAlpha > 0) {
+    ctx.fillStyle = `rgba(255, 214, 228, ${hitAlpha})`;
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(9, -14);
+    ctx.lineTo(-7, -16);
+    ctx.lineTo(-17, -9);
+    ctx.lineTo(-19, 0);
+    ctx.lineTo(-17, 9);
+    ctx.lineTo(-7, 16);
+    ctx.lineTo(9, 14);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   // Glowing cracked crimson dorsal fissure (pulses brighter during slam windup)
   ctx.strokeStyle = windup > 0 ? '#FF5E88' : '#D93460';

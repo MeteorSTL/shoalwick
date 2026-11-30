@@ -106,6 +106,28 @@ export function ingestEvents(sys, state, camera = null) {
         if (camera) addCameraShake(camera, isLurker ? 5 : 3);
         break;
       }
+      case 'kill': {
+        const isLurker = ev.kind === 'lurker';
+        spawnBurst(sys, ev.x, ev.y, isLurker ? 18 : 14, isLurker ? '#FF5E88' : '#7EF2E6', 32, 115, 2.2, 5, 0.35, 0.72, 0);
+        spawnBurst(sys, ev.x, ev.y, 8, '#1B3A46', 18, 60, 4, 7, 0.45, 0.85, -18);
+        addFloatingText(sys, ev.x, ev.y - 18, isLurker ? 'LURKER SLAIN!' : 'MISTLING SLAIN', '#A8FFF6');
+        if (camera) addCameraShake(camera, isLurker ? 8 : 5);
+        break;
+      }
+      case 'bait': {
+        spawnBurst(sys, ev.x, ev.y, 6, '#96DAE6', 16, 48, 1.8, 3.2, 0.22, 0.42, 30);
+        addFloatingText(sys, ev.x, ev.y - 12, 'BAIT TOSSED', '#AEEAF5');
+        break;
+      }
+      case 'baitFeed': {
+        spawnBurst(sys, ev.x, ev.y, 6, '#7EF2E6', 18, 52, 1.6, 3.0, 0.2, 0.4, 0);
+        break;
+      }
+      case 'spoil': {
+        spawnBurst(sys, state.player.x, state.player.y - 6, 7, '#89B86A', 12, 36, 2.2, 4, 0.4, 0.7, -20);
+        addFloatingText(sys, state.player.x, state.player.y - 20, 'FISH SPOILED', '#B5D98C');
+        break;
+      }
       case 'slam': {
         const chipColor = ev.kind === 'palisade' || ev.kind === 'dryingRack' ? '#C49462' : '#9AA6B2';
         spawnBurst(sys, ev.x, ev.y, 11, chipColor, 32, 98, 2.4, 4.8, 0.28, 0.56, 48);
