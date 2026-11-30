@@ -2,7 +2,7 @@
 
 const BASE_WIDTH = 1280;
 const BASE_HEIGHT = 720;
-const BASE_ZOOM = 1.5;
+const BASE_ZOOM = 1.4;
 
 export function createCamera(x = 0, y = 0) {
   return {

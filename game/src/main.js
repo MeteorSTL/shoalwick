@@ -65,7 +65,7 @@ function absorbEvents(run, events) {
   for (const event of events) {
     if (event.type === 'build') tally.built += 1;
     else if (event.type === 'gather') tally.gathered += event.count ?? 1;
-    else if (event.type === 'hit' && !state.creatures.some((creature) => creature.id === event.id)) tally.felled += 1;
+    else if (event.type === 'kill') tally.felled += 1;
     else if (event.type === 'phase') statusLine.textContent = `Day ${event.day}, ${event.phase}.`;
   }
   ingestEvents(run.fx, state, run.camera);

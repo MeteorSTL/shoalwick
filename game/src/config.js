@@ -84,7 +84,16 @@ export const PHASES = [
 ];
 
 export const FOG = { outerRadius: 760, innerRadius: 140 };
+export const WAVE = { duskProgress: 0.64, fogBand: 55, minDistance: 135, preferredDistance: 390 };
 export const VISUAL_TIMING = { gather: 0.20, swing: 0.22, hit: 0.18, cook: 1.2 };
+export const WARMTH = {
+  max: 100,
+  ambientRate: { day: 1.6, dusk: -0.45, night: -1.55, dawn: 0.65 },
+  rainCooling: 1.7,
+  sourceRate: { campfire: 4.8, lantern: 3.3, torch: 1.25 },
+  damagePerSecond: 2.4,
+};
+export const BAIT = { reach: 128, attractionRadius: 220, feedRadius: 17, duration: 12, feedingDuration: 3 };
 
 export const INVENTORY_SLOTS = 7;
 export const ITEMS = {
@@ -92,7 +101,7 @@ export const ITEMS = {
   stone: { label: 'Stone', stack: 12 },
   reed: { label: 'Reed', stack: 12 },
   berries: { label: 'Berries', stack: 8, hunger: 18 },
-  fish: { label: 'Raw Fish', stack: 8, hunger: 12 },
+  fish: { label: 'Raw Fish', stack: 8, hunger: 12, spoilAfter: 66 },
   cookedFish: { label: 'Cooked Fish', stack: 8, hunger: 38, health: 8 },
   driedFish: { label: 'Dried Fish', stack: 8, hunger: 27 },
   mistglass: { label: 'Mistglass', stack: 8 },
@@ -114,11 +123,11 @@ export const RECIPES = {
 };
 
 export const RESOURCES = {
-  wood: { count: 36, capacity: 2, regrow: 98 },
-  stone: { count: 27, capacity: 2, regrow: 150 },
-  reed: { count: 18, capacity: 2, regrow: 90 },
-  berries: { count: 24, capacity: 2, regrow: 75 },
-  fish: { count: 28, capacity: 2, regrow: 72 },
+  wood: { count: 20, capacity: 2, regrow: 98 },
+  stone: { count: 18, capacity: 2, regrow: 150 },
+  reed: { count: 12, capacity: 2, regrow: 90 },
+  berries: { count: 14, capacity: 2, regrow: 75 },
+  fish: { count: 16, capacity: 2, regrow: 72 },
   mistglass: { capacity: 1, regrow: null },
 };
 

@@ -4,7 +4,7 @@ const cycleSeconds = PHASES.reduce((total, phase) => total + phase.seconds, 0);
 const cycleTicks = Math.round(cycleSeconds / STEP);
 
 export function createTime() {
-  return { tick: 0, elapsed: 0, day: 1, phase: 'day', phaseProgress: 0, cycleProgress: 0, fog: PHASES[0].startFog, nightsSurvived: 0 };
+  return { tick: 0, elapsed: 0, day: 1, phase: 'day', phaseProgress: 0, cycleProgress: 0, fog: PHASES[0].startFog, nightsSurvived: 0, waveDay: 0 };
 }
 
 function fogRadius(strength) {

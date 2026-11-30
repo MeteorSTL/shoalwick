@@ -1,13 +1,27 @@
-import { ITEMS, STEP, SURVIVOR } from '../config.js';
+import { BUILDINGS, ITEMS, STEP, SURVIVOR, WARMTH } from '../config.js';
 import { removeItem, selectedItem } from './inventory.js';
 
 export function updateSurvival(state) {
   const { player } = state;
   player.hunger = Math.max(0, player.hunger - SURVIVOR.hungerPerSecond * STEP);
-  if (player.hunger === 0) {
-    player.health = Math.max(0, player.health - SURVIVOR.starvationPerSecond * STEP);
-    if (player.health === 0) die(state, 'starvation');
+  player.warmth = Math.max(0, Math.min(player.maxWarmth, player.warmth + warmthRate(state) * STEP));
+
+  const starvation = player.hunger === 0 ? SURVIVOR.starvationPerSecond : 0;
+  const cold = player.warmth === 0 ? WARMTH.damagePerSecond : 0;
+  player.health = Math.max(0, player.health - (starvation + cold) * STEP);
+  if (player.health === 0) die(state, starvation ? 'starvation' : 'cold');
+}
+
+function warmthRate(state) {
+  const { player, weather, time, buildings } = state;
+  let rate = WARMTH.ambientRate[time.phase];
+  if (weather.kind === 'rain') rate -= WARMTH.rainCooling * weather.intensity;
+  let heat = player.torchFuel > 0 ? WARMTH.sourceRate.torch : 0;
+  for (const { x, y, kind, fuel } of buildings) {
+    if (fuel <= 0 || Math.hypot(player.x - x, player.y - y) >= BUILDINGS[kind].light) continue;
+    heat = Math.max(heat, WARMTH.sourceRate[kind]);
   }
+  return rate + heat;
 }
 
 export function eat(state) {

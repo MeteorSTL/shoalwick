@@ -343,9 +343,9 @@ export function getHudLayout(viewWidth, viewHeight, state) {
   const camp = { x: viewWidth - 258, y: 14, w: 242, h: 78 };
 
   const recipeIds = Object.keys(RECIPES);
-  const craftW = 286;
-  const craftRowH = 44;
-  const craftH = 38 + recipeIds.length * craftRowH + 10;
+  const craftW = 368;
+  const craftRowH = 50;
+  const craftH = 40 + recipeIds.length * craftRowH + 10;
   const craft = { x: 16, y: vitals.y + vitals.h + 12, w: craftW, h: craftH, rowH: craftRowH, recipeIds };
 
   const slots = [];
@@ -473,7 +473,7 @@ function drawVitalsPanel(ctx, state, rect) {
       rect.w - 24,
       'WARMTH',
       p.warmth,
-      100,
+      p.maxWarmth,
       cold ? '#68C2E8' : '#F0B85A',
       cold ? '#2F7BA3' : '#C97B2A',
       'warmth',
@@ -508,19 +508,19 @@ function drawClockPanel(ctx, state, rect) {
   ctx.fill();
 
   // Main Day & Phase text
-  ctx.font = `bold 17px ${FONT_SERIF}`;
+  ctx.font = `bold 16px ${FONT_SERIF}`;
   ctx.fillStyle = phase === 'night' ? '#9EE6E0' : phase === 'dusk' ? '#FFBE78' : '#FFF2D6';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`DAY ${day} · ${phaseLabel}`, rect.x + 62, rect.y + 24);
+  ctx.fillText(`DAY ${day} · ${phaseLabel}`, rect.x + 62, rect.y + 20);
 
   // Weather badge pill
   const pillX = rect.x + 62;
-  const pillY = rect.y + 39;
+  const pillY = rect.y + 40;
   const wColor = weather === 'RAIN' ? '#6CC4E0' : weather === 'FOG' ? '#7FE0D4' : '#E8C574';
   ctx.font = `11px ${FONT_UI}`;
   ctx.fillStyle = wColor;
-  ctx.fillText(`WEATHER: ${weather}`, pillX, pillY + 3);
+  ctx.fillText(`WEATHER: ${weather}`, pillX, pillY);
 
   // Cycle progress strip along bottom
   const barX = rect.x + 14;
@@ -597,13 +597,17 @@ function drawCampStatusPanel(ctx, state, rect) {
   ctx.restore();
 }
 
-function getSelectedActionHint(slot) {
+function getSelectedActionHint(slot, elapsed) {
   if (!slot) return 'Empty Slot — Gather Driftwood, Stone, Reed, Berries & Fish';
   const def = ITEMS[slot.item];
   const name = `${def?.label || slot.item} (${slot.count})`;
   if (def?.building) return `${name} — Click Ground to Place`;
   if (slot.item === 'wood') return `${name} — [F] Stoke Fire · [C] Craft`;
-  if (slot.item === 'fish') return `${name} — Click Fire to Cook · [E] Eat`;
+  if (slot.item === 'fish') {
+    const bestBefore = slot.expiresAt?.[0];
+    const freshness = bestBefore === undefined ? '' : ` · Next spoils in ${Math.max(0, Math.ceil(bestBefore - elapsed))}s`;
+    return `${name} — Click Fire to Cook · [Q] Bait · [E] Eat${freshness}`;
+  }
   if (slot.item === 'torch') return `${name} — Press [T] to Light Torch`;
   if (def?.hunger) return `${name} — Press [E] to Eat (+${def.hunger} Hunger)`;
   if (slot.item === 'spear') return `${name} — Equipped (LMB to Strike)`;
@@ -615,7 +619,7 @@ function drawHotbar(ctx, state, layout) {
   const selectedSlot = state.inventory.slots[state.inventory.selected];
 
   // Contextual caption pill directly above hotbar
-  const hint = getSelectedActionHint(selectedSlot);
+  const hint = getSelectedActionHint(selectedSlot, state.time.elapsed);
   ctx.save();
   ctx.font = `12px ${FONT_UI}`;
   const textW = Math.min(hotbar.w, ctx.measureText(hint).width + 26);
@@ -632,7 +636,7 @@ function drawHotbar(ctx, state, layout) {
   ctx.fillStyle = '#F5E7C8';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(hint, hotbar.x + hotbar.w * 0.5, capY + 11);
+  ctx.fillText(hint, hotbar.x + hotbar.w * 0.5, capY + 11, textW - 14);
   ctx.restore();
 
   // Main hotbar brass tray
@@ -683,44 +687,58 @@ function drawCraftDrawer(ctx, state, rect) {
   ctx.fillStyle = '#FFE4A8';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 20);
+  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 21);
 
-  let rowY = rect.y + 36;
+  let rowY = rect.y + 38;
   for (const id of rect.recipeIds) {
     const recipe = RECIPES[id];
     const affordable = canCraft(state.inventory, id);
+    const boxH = rect.rowH - 6;
 
-    ctx.fillStyle = affordable ? 'rgba(34, 54, 46, 0.85)' : 'rgba(18, 28, 36, 0.72)';
+    ctx.fillStyle = affordable ? 'rgba(34, 56, 46, 0.88)' : 'rgba(18, 28, 36, 0.78)';
     ctx.strokeStyle = affordable ? '#7EC98A' : '#3E4C57';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(rect.x + 10, rowY, rect.w - 20, rect.rowH - 5, 6);
+    ctx.roundRect(rect.x + 10, rowY, rect.w - 20, boxH, 6);
     ctx.fill();
     ctx.stroke();
 
-    drawItemIcon(ctx, recipe.item, rect.x + 30, rowY + (rect.rowH - 5) * 0.5, 24);
+    drawItemIcon(ctx, recipe.item, rect.x + 30, rowY + boxH * 0.5, 25);
 
+    // Left text column (recipe name + role subtitle, generously separated from right pills)
     ctx.font = `13px ${FONT_UI}`;
-    ctx.fillStyle = affordable ? '#FFF5DC' : '#95A5B0';
+    ctx.fillStyle = affordable ? '#FFF5DC' : '#9AAAB5';
     ctx.textAlign = 'left';
-    ctx.fillText(recipe.label, rect.x + 50, rowY + 13);
+    ctx.fillText(recipe.label, rect.x + 52, rowY + 15);
 
-    ctx.font = `10px ${FONT_UI}`;
+    ctx.font = `11px ${FONT_UI}`;
     ctx.fillStyle = '#9BB2BD';
-    ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 50, rowY + 28);
+    ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 52, rowY + 31);
 
-    // Right-aligned ingredient counts
+    // Right-aligned compact ingredient badges
     let cx = rect.x + rect.w - 16;
-    ctx.textAlign = 'right';
     ctx.font = `11px ${FONT_UI}`;
     const entries = Object.entries(recipe.cost).reverse();
     for (const [mat, need] of entries) {
       const have = countItem(state.inventory, mat);
       const shortName = mat === 'mistglass' ? 'Glass' : mat.charAt(0).toUpperCase() + mat.slice(1);
       const txt = `${shortName} ${have}/${need}`;
-      ctx.fillStyle = have >= need ? '#8CE69B' : '#EB7C73';
-      ctx.fillText(txt, cx, rowY + 20);
-      cx -= ctx.measureText(txt).width + 10;
+      const pillW = Math.ceil(ctx.measureText(txt).width) + 12;
+      const pillX = cx - pillW;
+      const pillY = rowY + Math.round((boxH - 22) * 0.5);
+
+      ctx.fillStyle = have >= need ? 'rgba(30, 62, 42, 0.9)' : 'rgba(66, 26, 26, 0.88)';
+      ctx.strokeStyle = have >= need ? 'rgba(126, 206, 140, 0.7)' : 'rgba(232, 118, 108, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = have >= need ? '#96F0A6' : '#F5938A';
+      ctx.fillText(txt, pillX + pillW * 0.5, pillY + 11.5);
+      cx = pillX - 6;
     }
 
     rowY += rect.rowH;

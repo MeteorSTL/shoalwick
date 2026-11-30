@@ -31,21 +31,37 @@ export function generateResources(world, seed) {
   }
 
   for (const [kind, choices] of Object.entries({
-    wood: [...shore, ...inland], stone: [...rocks, ...inland], reed: [...shore],
-    berries: [...inland], fish: ponds,
+    wood: shore, stone: rocks, reed: shore,
+    berries: inland, fish: ponds,
   })) {
     let remaining = RESOURCES[kind].count - nodes.filter((entry) => entry.kind === kind).length;
-    while (remaining > 0 && choices.length > 0) {
-      const index = Math.floor(random() * choices.length);
-      const [point] = choices.splice(index, 1);
-      const key = tileKey(world, point.x, point.y);
-      if (used.has(key)) continue;
-      used.add(key);
-      nodes.push(node(nodes.length + 1, kind, point.x, point.y));
-      remaining -= 1;
+    const available = choices.filter(({ x, y }) => !used.has(tileKey(world, x, y)));
+    const centers = [];
+    while (remaining > 0 && available.length > 0) {
+      const separated = available.filter((point) => centers.every((center) => distanceBetween(center, point) >= 125));
+      const pool = separated.length ? separated : available;
+      // Favor a center with enough cells to make a patch, even along a narrow shore.
+      const dense = pool.map((point) => ({
+        point,
+        neighbors: available.filter((candidate) => distanceBetween(point, candidate) <= 72),
+      })).filter(({ neighbors }) => neighbors.length >= Math.min(remaining, 3));
+      const group = dense[Math.floor(random() * dense.length)];
+      const center = group?.point ?? pool[Math.floor(random() * pool.length)];
+      centers.push(center);
+      const cluster = (group?.neighbors ?? [center]).sort((a, b) => distanceBetween(a, center) - distanceBetween(b, center));
+      for (const point of cluster.slice(0, Math.min(remaining, 3 + Math.floor(random() * 2)))) {
+        used.add(tileKey(world, point.x, point.y));
+        available.splice(available.indexOf(point), 1);
+        nodes.push(node(nodes.length + 1, kind, point.x, point.y));
+        remaining -= 1;
+      }
     }
   }
   return nodes;
+}
+
+function distanceBetween(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 function bordersLand(world, { x, y }) {

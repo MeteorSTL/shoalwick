@@ -1,4 +1,4 @@
-import { STEP, SURVIVOR } from '../config.js';
+import { STEP, SURVIVOR, WARMTH } from '../config.js';
 import { overlaps } from '../systems/building.js';
 import { isWalkable } from '../world/terrain.js';
 
@@ -6,7 +6,7 @@ export function createPlayer({ x, y }) {
   return {
     x, y, radius: SURVIVOR.radius, facingX: 0, facingY: 1, moving: false,
     vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null,
-    health: SURVIVOR.maxHealth, hunger: SURVIVOR.maxHunger,
+    health: SURVIVOR.maxHealth, hunger: SURVIVOR.maxHunger, warmth: WARMTH.max, maxWarmth: WARMTH.max,
     hurtFor: 0, attackCooldown: 0, torchFuel: 0,
   };
 }

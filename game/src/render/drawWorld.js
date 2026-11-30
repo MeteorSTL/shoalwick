@@ -33,74 +33,67 @@ export function createTerrainCache(world, seed = 1) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  // 1. Deep sea backdrop
-  ctx.fillStyle = '#0C1D28';
+  // 1. Deep coastal sea backdrop with gentle depth bands
+  ctx.fillStyle = '#0B1C27';
   ctx.fillRect(0, 0, w, h);
 
-  // Mid sea & tidal shoal shelves around island
   const shorelineTiles = [];
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
-      const kind = tileKind(world, col, row);
-      if (kind !== 'water') continue;
+      if (tileKind(world, col, row) !== 'water') continue;
       const cx = (col + 0.5) * ts;
       const cy = (row + 0.5) * ts;
-      const nearLand1 = !hasNeighborKind(world, col, row, 'sand', 1)
-        ? hasNeighborKind(world, col, row, 'grass', 1)
-        : true;
-      const nearLand2 = nearLand1 || hasNeighborKind(world, col, row, 'sand', 2) || hasNeighborKind(world, col, row, 'grass', 2);
-      const nearLand3 = nearLand2 || hasNeighborKind(world, col, row, 'sand', 3);
+      const near1 = hasNeighborKind(world, col, row, 'sand', 1) || hasNeighborKind(world, col, row, 'grass', 1);
+      const near2 = near1 || hasNeighborKind(world, col, row, 'sand', 2) || hasNeighborKind(world, col, row, 'grass', 2);
+      const near3 = near2 || hasNeighborKind(world, col, row, 'sand', 3);
 
-      if (nearLand3) {
-        ctx.fillStyle = '#13303F';
+      if (near3) {
+        ctx.fillStyle = '#133140';
         ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.95, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ts * 1.02, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (nearLand1) {
-        ctx.fillStyle = '#214B59';
+      if (near1) {
+        ctx.fillStyle = '#224F5E';
         ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.8, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ts * 0.86, 0, Math.PI * 2);
         ctx.fill();
         shorelineTiles.push({ x: cx, y: cy, phase: hash2d(col, row, seed) * Math.PI * 2 });
       }
     }
   }
 
-  // 2. Wet sand & dry sand coastal shelf (organic overlapping rounded shapes)
+  // 2. Smooth unified coastal sand shelf (wet border + warm dry sand interior, zero tile seams)
+  ctx.fillStyle = '#99876C';
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
-      const kind = tileKind(world, col, row);
-      if (kind === 'water') continue;
+      if (tileKind(world, col, row) === 'water') continue;
       const cx = (col + 0.5) * ts;
       const cy = (row + 0.5) * ts;
-      const jitterX = (hash2d(col, row, seed + 1) - 0.5) * 4;
-      const jitterY = (hash2d(col, row, seed + 2) - 0.5) * 4;
-
-      ctx.fillStyle = '#9B8A6F';
+      const jx = (hash2d(col, row, seed + 1) - 0.5) * 4;
+      const jy = (hash2d(col, row, seed + 2) - 0.5) * 4;
       ctx.beginPath();
-      ctx.arc(cx + jitterX, cy + jitterY, ts * 0.74, 0, Math.PI * 2);
+      ctx.arc(cx + jx, cy + jy, ts * 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
+  ctx.fillStyle = '#C6B38E';
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
-      const kind = tileKind(world, col, row);
-      if (kind === 'water') continue;
+      if (tileKind(world, col, row) === 'water') continue;
       const cx = (col + 0.5) * ts;
       const cy = (row + 0.5) * ts;
-      const jitterX = (hash2d(col, row, seed + 3) - 0.5) * 3;
-      const jitterY = (hash2d(col, row, seed + 4) - 0.5) * 3;
-
-      ctx.fillStyle = '#C4B18C';
+      const jx = (hash2d(col, row, seed + 3) - 0.5) * 3;
+      const jy = (hash2d(col, row, seed + 4) - 0.5) * 3;
       ctx.beginPath();
-      ctx.arc(cx + jitterX, cy + jitterY, ts * 0.64, 0, Math.PI * 2);
+      ctx.arc(cx + jx, cy + jy, ts * 0.68, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // 3. Coastal mossy turf (inland grass)
+  // 3. Smooth unified mossy coastal turf (single cohesive tone, NO fish-scale alternating dots!)
+  ctx.fillStyle = '#3B523F';
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
       const kind = tileKind(world, col, row);
@@ -109,14 +102,13 @@ export function createTerrainCache(world, seed = 1) {
       const cy = (row + 0.5) * ts;
       const jx = (hash2d(col, row, seed + 5) - 0.5) * 4;
       const jy = (hash2d(col, row, seed + 6) - 0.5) * 4;
-
-      ctx.fillStyle = '#3C5440';
       ctx.beginPath();
-      ctx.arc(cx + jx, cy + jy, ts * 0.72, 0, Math.PI * 2);
+      ctx.arc(cx + jx, cy + jy, ts * 0.78, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
+  ctx.fillStyle = '#4E694D';
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
       const kind = tileKind(world, col, row);
@@ -125,16 +117,93 @@ export function createTerrainCache(world, seed = 1) {
       const cy = (row + 0.5) * ts;
       const jx = (hash2d(col, row, seed + 7) - 0.5) * 3;
       const jy = (hash2d(col, row, seed + 8) - 0.5) * 3;
-      const tone = hash2d(col, row, seed + 9);
-
-      ctx.fillStyle = tone > 0.55 ? '#546E51' : '#4A644B';
       ctx.beginPath();
-      ctx.arc(cx + jx, cy + jy, ts * 0.63, 0, Math.PI * 2);
+      ctx.arc(cx + jx, cy + jy, ts * 0.7, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // 4. Basalt rock outcrops & subtle surface details
+  // Soft painterly watercolor moss/meadow variation patches clipped cleanly inside grass
+  for (let row = 1; row < world.height - 1; row += 2) {
+    for (let col = 1; col < world.width - 1; col += 2) {
+      if (tileKind(world, col, row) !== 'grass') continue;
+      const r1 = hash2d(col, row, seed + 19);
+      if (r1 < 0.45) continue;
+      const cx = (col + 0.5) * ts + (r1 - 0.5) * 18;
+      const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 20) - 0.5) * 18;
+      const radius = 34 + hash2d(col, row, seed + 21) * 36;
+      const lightPatch = hash2d(col, row, seed + 22) > 0.45;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius);
+      if (lightPatch) {
+        grad.addColorStop(0, 'rgba(104, 134, 88, 0.24)');
+        grad.addColorStop(1, 'rgba(104, 134, 88, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(42, 64, 48, 0.22)');
+        grad.addColorStop(1, 'rgba(42, 64, 48, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 4. Connected angular basalt cliff ledges (layered rock mass instead of bubble grid)
+  const rockTiles = [];
+  for (let row = 0; row < world.height; row += 1) {
+    for (let col = 0; col < world.width; col += 1) {
+      if (tileKind(world, col, row) === 'rock') rockTiles.push({ col, row });
+    }
+  }
+
+  // Base cliff drop-shadow
+  ctx.fillStyle = '#242C34';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts;
+    const cy = (row + 0.5) * ts;
+    ctx.beginPath();
+    ctx.roundRect(cx - ts * 0.56 + 3, cy - ts * 0.52 + 5, ts * 1.12, ts * 1.08, 9);
+    ctx.fill();
+  }
+  // Connected basalt cliff wall
+  ctx.fillStyle = '#3E4852';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts;
+    const cy = (row + 0.5) * ts;
+    ctx.beginPath();
+    ctx.roundRect(cx - ts * 0.56, cy - ts * 0.54, ts * 1.12, ts * 1.08, 8);
+    ctx.fill();
+  }
+  // Raised weathered basalt plateau surface
+  ctx.fillStyle = '#586470';
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts;
+    const cy = (row + 0.5) * ts;
+    ctx.beginPath();
+    ctx.roundRect(cx - ts * 0.5, cy - ts * 0.52, ts * 1.0, ts * 0.94, 7);
+    ctx.fill();
+  }
+  // Crisp sunlit ridge highlights & fissures on rock edges
+  for (const { col, row } of rockTiles) {
+    const cx = (col + 0.5) * ts;
+    const cy = (row + 0.5) * ts;
+    const r1 = hash2d(col, row, seed + 31);
+    if (tileKind(world, col, row - 1) !== 'rock') {
+      ctx.fillStyle = '#7A8896';
+      ctx.fillRect(cx - ts * 0.44, cy - ts * 0.48, ts * 0.88, 3.5);
+    }
+    if (r1 > 0.52) {
+      ctx.strokeStyle = 'rgba(26, 32, 38, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy - 3);
+      ctx.lineTo(cx + 2, cy + 1);
+      ctx.lineTo(cx + 8, cy - 4);
+      ctx.stroke();
+    }
+  }
+
+  // 5. Delicate organic micro-details: tide pebbles on sand, soft grass tufts on turf
   for (let row = 0; row < world.height; row += 1) {
     for (let col = 0; col < world.width; col += 1) {
       const kind = tileKind(world, col, row);
@@ -143,38 +212,21 @@ export function createTerrainCache(world, seed = 1) {
       const r1 = hash2d(col, row, seed + 11);
       const r2 = hash2d(col, row, seed + 12);
 
-      if (kind === 'rock') {
-        ctx.fillStyle = '#313942';
+      if (kind === 'sand' && r1 > 0.48) {
+        ctx.fillStyle = r2 > 0.5 ? 'rgba(116, 100, 76, 0.42)' : 'rgba(230, 218, 190, 0.45)';
         ctx.beginPath();
-        ctx.ellipse(cx + 2, cy + 3, ts * 0.6, ts * 0.52, r1 * 0.8, 0, Math.PI * 2);
+        ctx.arc(cx + (r1 - 0.5) * 18, cy + (r2 - 0.5) * 18, 1.4 + r2 * 1.5, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.fillStyle = '#4B5560';
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, ts * 0.56, ts * 0.48, r1 * 0.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#687481';
-        ctx.beginPath();
-        ctx.ellipse(cx - 3, cy - 3, ts * 0.34, ts * 0.24, r1 * 0.8, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (kind === 'sand' && r1 > 0.42) {
-        // Scattered tide pebbles
-        ctx.fillStyle = r2 > 0.5 ? 'rgba(110, 96, 74, 0.45)' : 'rgba(222, 209, 178, 0.45)';
-        ctx.beginPath();
-        ctx.arc(cx + (r1 - 0.5) * 18, cy + (r2 - 0.5) * 18, 1.5 + r2 * 1.6, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (kind === 'grass' && r1 > 0.35) {
-        // Subtle coastal heath tuft strokes
-        const gx = cx + (r1 - 0.5) * 16;
-        const gy = cy + (r2 - 0.5) * 16;
-        ctx.strokeStyle = r2 > 0.5 ? 'rgba(110, 138, 96, 0.5)' : 'rgba(46, 68, 50, 0.45)';
-        ctx.lineWidth = 1.4;
+      } else if (kind === 'grass' && r1 > 0.58) {
+        const gx = cx + (r1 - 0.5) * 18;
+        const gy = cy + (r2 - 0.5) * 18;
+        ctx.strokeStyle = r2 > 0.5 ? 'rgba(122, 152, 104, 0.52)' : 'rgba(44, 68, 48, 0.42)';
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.moveTo(gx - 3, gy + 2);
-        ctx.lineTo(gx - 4, gy - 3);
+        ctx.lineTo(gx - 4.5, gy - 3);
         ctx.moveTo(gx, gy + 2);
-        ctx.lineTo(gx + 1, gy - 4);
+        ctx.lineTo(gx + 0.8, gy - 4.5);
         ctx.moveTo(gx + 3, gy + 2);
         ctx.lineTo(gx + 5, gy - 2);
         ctx.stroke();
@@ -504,6 +556,29 @@ export function drawResources(ctx, state) {
       ctx.restore();
     }
   }
+  for (const bait of state.baits) drawBait(ctx, bait, elapsed);
+}
+
+function drawBait(ctx, bait, elapsed) {
+  ctx.save();
+  ctx.translate(bait.x, bait.y);
+  ctx.strokeStyle = '#F1CE8A';
+  ctx.lineWidth = 1;
+  const pulse = 0.5 + 0.5 * Math.sin(elapsed * 8 + bait.id);
+  ctx.globalAlpha = 0.52 + pulse * 0.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 13 + pulse * 3, 6 + pulse * 2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#A7CCD0';
+  ctx.beginPath();
+  ctx.ellipse(1, 0, 6, 2.7, 0, 0, Math.PI * 2);
+  ctx.moveTo(-4, 0);
+  ctx.lineTo(-8, -3);
+  ctx.lineTo(-8, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawMiniBar(ctx, x, y, width, ratio, fillColor) {
@@ -873,16 +948,21 @@ function playerHasSpear(state) {
 export function drawPlayer(ctx, state) {
   const p = state.player;
   const elapsed = state.time.elapsed;
-  const angle = Math.atan2(p.facingY || 0, p.facingX || 1);
-  const bob = Number.isFinite(p.walkPhase) && p.moving
-    ? Math.sin(p.walkPhase * Math.PI * 2) * 1.9
+  const fx = p.facingX || 1;
+  const fy = p.facingY || 0;
+  const aimAngle = Math.atan2(fy, fx);
+  const flip = fx < -0.15 ? -1 : 1;
+
+  const stride = Number.isFinite(p.walkPhase) && p.moving
+    ? Math.sin(p.walkPhase * Math.PI * 2)
     : p.moving
-      ? Math.sin(elapsed * 14) * 1.8
-      : Math.sin(elapsed * 2.5) * 0.4;
+      ? Math.sin(elapsed * 14)
+      : 0;
+  const bob = p.moving ? Math.abs(stride) * -2.6 : Math.sin(elapsed * 2.5) * 0.6;
   const swingMax = VISUAL_TIMING.swing || 0.22;
   const swingProgress = (p.swingTimer || 0) > 0 ? p.swingTimer / swingMax : 0;
   const thrust = swingProgress > 0
-    ? Math.sin(swingProgress * Math.PI) * (p.swingKind === 'spear' ? 10 : 6)
+    ? Math.sin(swingProgress * Math.PI) * (p.swingKind === 'spear' ? 12 : 7)
     : 0;
   const hurtFlash = p.hurtFor > 0.55;
   const hasSpear = playerHasSpear(state);
@@ -892,99 +972,202 @@ export function drawPlayer(ctx, state) {
   ctx.save();
   ctx.translate(p.x, p.y);
 
-  // Soft landing shadow
-  ctx.fillStyle = 'rgba(8, 14, 18, 0.45)';
+  // Ground shadow anchored under boots
+  ctx.fillStyle = 'rgba(7, 13, 18, 0.48)';
   ctx.beginPath();
-  ctx.ellipse(0, 7, 13, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 12, 15, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.translate(0, bob);
-  ctx.rotate(angle);
+  // 1. Stepping dark maritime boots (reads unmistakably as a standing character!)
+  const leftFootY = 10 + stride * 2.4;
+  const rightFootY = 10 - stride * 2.4;
+  ctx.fillStyle = '#182028';
+  ctx.strokeStyle = '#0A0F14';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(-4.5, leftFootY, 4.2, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(4.5, rightFootY, 4.2, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
-  // Right hand: Harpoon Spear (if crafted) or driftwood gathering grip
-  if (hasSpear) {
+  ctx.translate(0, bob);
+
+  // 2. Harpoon Spear aimed smoothly along aimAngle (drawn behind or in front depending on aim)
+  const drawSpear = () => {
+    if (!hasSpear) return;
     ctx.save();
-    ctx.translate(4 + thrust, 8);
-    ctx.strokeStyle = '#6E4B2B';
-    ctx.lineWidth = 2.6;
+    ctx.translate(flip * 4, 1);
+    ctx.rotate(aimAngle);
+    ctx.translate(thrust, 0);
+
+    // Thick weathered driftwood shaft
+    ctx.strokeStyle = '#754F2C';
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-12, 0);
-    ctx.lineTo(13, 0);
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(18, 0);
     ctx.stroke();
 
-    // Steel harpoon tip
-    ctx.fillStyle = '#E4EFF5';
-    ctx.strokeStyle = '#2B3A45';
-    ctx.lineWidth = 1;
+    // Rope binding near tip
+    ctx.strokeStyle = '#D4B888';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(20, 0);
-    ctx.lineTo(11, -3.5);
-    ctx.lineTo(13, 0);
-    ctx.lineTo(11, 3.5);
+    ctx.moveTo(12, -1.2);
+    ctx.lineTo(15, 1.2);
+    ctx.stroke();
+
+    // Glinting barbed steel spearhead
+    ctx.fillStyle = '#E8F4FA';
+    ctx.strokeStyle = '#243542';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(27, 0);
+    ctx.lineTo(16, -4.6);
+    ctx.lineTo(18.5, 0);
+    ctx.lineTo(16, 4.6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-  }
+  };
 
-  // Left hand: Brass storm lantern / lit torch
-  ctx.save();
-  ctx.translate(7, -8.5);
-  if (p.torchFuel > 0) {
-    const glow = ctx.createRadialGradient(2, 0, 1, 2, 0, 14);
-    glow.addColorStop(0, 'rgba(255, 232, 148, 0.95)');
-    glow.addColorStop(0.55, 'rgba(255, 148, 42, 0.55)');
-    glow.addColorStop(1, 'rgba(255, 148, 42, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(2, 0, 14, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = holdingTorch ? '#FFC857' : '#B88B4A';
-  ctx.strokeStyle = '#382714';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.arc(1, 0, 3.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+  if (fy < -0.25) drawSpear();
 
-  // Weathered navy coastal rain cloak shoulders
-  ctx.fillStyle = hurtFlash ? '#F2B8B0' : '#243647';
-  ctx.strokeStyle = '#111A22';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(-2, 0, 10.5, 11.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Brass cloak clasp
-  ctx.fillStyle = '#E5B85B';
-  ctx.beginPath();
-  ctx.arc(5, 0, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Iconic high-contrast mustard-yellow waxed oilskin sou'wester hat
-  ctx.fillStyle = hurtFlash ? '#FFFFFF' : '#DDA237';
-  ctx.strokeStyle = '#593A12';
+  // 3. Flared weathered navy-slate oilskin raincoat / cloak body (3/4 top-down proportions)
+  ctx.fillStyle = hurtFlash ? '#F5BCB2' : '#25394A';
+  ctx.strokeStyle = '#0E171F';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.ellipse(-1.5, 0, 9.2, 9.6, 0, 0, Math.PI * 2);
+  ctx.moveTo(-9, -4);
+  ctx.quadraticCurveTo(-13, 4, -12, 10);
+  ctx.quadraticCurveTo(0, 13, 12, 10);
+  ctx.quadraticCurveTo(13, 4, 9, -4);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Raised hat crown & warm sunlit crescent highlight
-  ctx.fillStyle = hurtFlash ? '#FFF0EB' : '#F2C057';
+  // Lighter coastal-blue coat front panel & weathered center seam
+  ctx.fillStyle = hurtFlash ? '#FFE5E0' : '#355066';
   ctx.beginPath();
-  ctx.arc(1.2, -1, 5.2, 0, Math.PI * 2);
+  ctx.moveTo(-5, -3);
+  ctx.lineTo(-6, 10);
+  ctx.lineTo(6, 10);
+  ctx.lineTo(5, -3);
+  ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = '#8C5E1C';
+  // Leather belt & glowing brass buckle
+  ctx.fillStyle = '#4A311A';
+  ctx.fillRect(-10.5, 3.5, 21, 3);
+  ctx.fillStyle = '#EBC263';
+  ctx.fillRect(-2.5, 3, 5, 4);
+
+  // Crimson knitted sea-scarf tucked around collar
+  ctx.fillStyle = '#B54238';
+  ctx.strokeStyle = '#471713';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(-0.5, 0, 5.8, -1.2, 1.2);
+  ctx.ellipse(0, -4.5, 8.5, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
+  // Scarf tail trailing slightly
+  ctx.fillStyle = '#9E362D';
+  ctx.beginPath();
+  ctx.moveTo(-flip * 4, -3);
+  ctx.lineTo(-flip * 10, 2);
+  ctx.lineTo(-flip * 6.5, 4);
+  ctx.lineTo(-flip * 2, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // 4. Head & expressive face peeking under the sou'wester hat
+  ctx.fillStyle = hurtFlash ? '#FFFFFF' : '#EBC7A4';
+  ctx.strokeStyle = '#4A311E';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, -9, 6.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Eyes looking slightly toward aim direction (unless facing straight up)
+  if (fy > -0.65) {
+    const lookX = fx * 2.2;
+    const lookY = Math.max(-1, fy * 1.4);
+    ctx.fillStyle = '#182129';
+    ctx.beginPath();
+    ctx.arc(-2.3 + lookX, -8.5 + lookY, 1.3, 0, Math.PI * 2);
+    ctx.arc(2.3 + lookX, -8.5 + lookY, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Iconic oversized bright mustard-yellow coastal Sou'wester fisherman hat!
+  // Drooping wide back/side brim
+  ctx.fillStyle = hurtFlash ? '#FFFFFF' : '#C98E2B';
+  ctx.strokeStyle = '#4F320D';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(-flip * 1.2, -13.5, 12.2, 6.5, -flip * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tall domed oiled-canvas hat crown
+  ctx.fillStyle = hurtFlash ? '#FFF2EB' : '#E5AA3C';
+  ctx.beginPath();
+  ctx.arc(0, -15, 7.6, Math.PI, 0);
+  ctx.quadraticCurveTo(8, -11.5, 0, -11.5);
+  ctx.quadraticCurveTo(-8, -11.5, -7.6, -15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright warm sunlit highlight ridge on crown
+  ctx.fillStyle = '#FAD06E';
+  ctx.beginPath();
+  ctx.ellipse(-1.5, -17.2, 4.2, 2.2, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 6. Extended lantern-hand holding a distinct glowing brass storm lantern!
+  const lx = -flip * 12;
+  const ly = 2 + Math.sin(elapsed * 4) * 0.8;
+  // Sleeve arm
+  ctx.strokeStyle = '#25394A';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-flip * 8, -1);
+  ctx.lineTo(lx, ly - 2);
+  ctx.stroke();
+
+  if (p.torchFuel > 0 || holdingTorch) {
+    const glowR = p.torchFuel > 0 ? 18 : 11;
+    const glow = ctx.createRadialGradient(lx, ly + 2, 1, lx, ly + 2, glowR);
+    glow.addColorStop(0, 'rgba(255, 236, 152, 0.95)');
+    glow.addColorStop(0.55, 'rgba(255, 152, 42, 0.5)');
+    glow.addColorStop(1, 'rgba(255, 152, 42, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, ly + 2, glowR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Brass lantern housing
+  ctx.fillStyle = p.torchFuel > 0 || holdingTorch ? '#FFE88A' : '#8C7A56';
+  ctx.strokeStyle = '#B88B4A';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(lx - 3.6, ly - 2.5, 7.2, 8.5, 1.8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#B88B4A';
+  ctx.beginPath();
+  ctx.moveTo(lx - 5, ly - 2.5);
+  ctx.lineTo(lx, ly - 6);
+  ctx.lineTo(lx + 5, ly - 2.5);
+  ctx.closePath();
+  ctx.fill();
+
+  if (fy >= -0.25) drawSpear();
 
   ctx.restore();
 }

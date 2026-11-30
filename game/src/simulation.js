@@ -1,4 +1,4 @@
-import { DEFAULT_SEED, SURVIVOR } from './config.js';
+import { DEFAULT_SEED, SURVIVOR, WAVE } from './config.js';
 import { normalizeSeed } from './rng.js';
 import { generateTerrain } from './world/terrain.js';
 import { gatherResource, generateResources, regrowResources } from './world/resources.js';
@@ -7,10 +7,11 @@ import { createWeather, updateWeather } from './world/weather.js';
 import { createPlayer, updatePlayer } from './entities/player.js';
 import { disperseCreatures, spawnNightCreatures, updateCreatures } from './entities/creatures.js';
 import { attackCreature } from './systems/combat.js';
-import { createInventory, selectedItem, selectSlot } from './systems/inventory.js';
+import { createInventory, selectedItem, selectSlot, updateSpoilage } from './systems/inventory.js';
 import { craft } from './systems/crafting.js';
 import { burnFuel, placeBuilding, updateLights, useBuilding } from './systems/building.js';
 import { eat, lightTorch, updateSurvival } from './systems/survival.js';
+import { placeBait, expireBait } from './systems/bait.js';
 
 export function createState(seed = DEFAULT_SEED) {
   seed = normalizeSeed(seed);
@@ -20,7 +21,7 @@ export function createState(seed = DEFAULT_SEED) {
     seed, status: 'playing', deathCause: null, nextId: resources.length + 1,
     time: createTime(), fog: createFog(), weather: createWeather(), world, resources,
     player: createPlayer(world.spawn), inventory: createInventory(),
-    buildings: [], creatures: [], lights: [], events: [],
+    buildings: [], creatures: [], baits: [], lights: [], events: [],
   };
 }
 
@@ -38,12 +39,15 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
 
   const changed = advanceTime(state);
   if (changed && state.time.phase === 'day') updateWeather(state);
+  updateSpoilage(state);
+  expireBait(state);
   regrowResources(state);
   burnFuel(state);
   updateLights(state);
-  if (changed && state.time.phase === 'night') spawnNightCreatures(state);
+  if (state.time.waveDay !== state.time.day &&
+      (state.time.phase === 'night' || (state.time.phase === 'dusk' && state.time.phaseProgress >= WAVE.duskProgress))) spawnNightCreatures(state);
   if (changed && state.time.phase === 'dawn') disperseCreatures(state);
-  if (state.time.phase === 'night') updateCreatures(state);
+  if (state.creatures.length) updateCreatures(state);
   return state.events;
 }
 
@@ -55,6 +59,7 @@ function applyAction(state, action) {
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
     case 'eat': return eat(state);
     case 'torch': return lightTorch(state);
+    case 'bait': return placeBait(state, action.x, action.y);
     default: return 'unknownAction';
   }
 }

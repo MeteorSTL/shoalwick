@@ -13,6 +13,7 @@ const CONTROLS = [
   ['E', 'Eat'],
   ['F', 'Stoke nearest fire'],
   ['T', 'Light a torch'],
+  ['Q', 'Toss raw fish at the cursor'],
   ['Esc', 'Pause'],
 ];
 
@@ -47,7 +48,7 @@ export function drawTitleScreen(ctx, view, seconds, best) {
 
   drawBrassPanel(ctx, cx - 250, 300, 500, 222, 10);
   CONTROLS.forEach(([key, action], index) => {
-    const y = 328 + index * 24;
+    const y = 324 + index * 21;
     text(ctx, key, cx - 30, y, { size: 16, color: '#FFD074', align: 'right' });
     text(ctx, action, cx - 10, y, { size: 16, color: '#E8EEE8', align: 'left', weight: 'normal' });
   });
@@ -72,6 +73,7 @@ export function drawPauseScreen(ctx, view) {
 
 const CAUSES = {
   starvation: 'Hunger hollowed you out.',
+  cold: 'The sea air froze the warmth from you.',
   mistling: 'A mistling found the dark beside you.',
   lurker: 'A lurker broke through the night.',
 };

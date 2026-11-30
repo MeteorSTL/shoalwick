@@ -7,6 +7,7 @@ import { COMBAT, CREATURES, RECIPES, STEP, WEATHER } from './config.js';
 import { createState, stepSimulation } from './simulation.js';
 import { addItem, countItem } from './systems/inventory.js';
 import { createRng } from './rng.js';
+import { tileAt } from './world/terrain.js';
 import { buildPreview, createControls } from './controls.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
@@ -155,16 +156,34 @@ function coverScene(seed, view) {
   return d;
 }
 
-/** Day: a clear morning on day two, the keeper working the shore. */
+/** The resource of `kind` on a sand tile nearest the keeper: where the tide leaves its driftwood. */
+function shoreNode(state, kind) {
+  const { player, world } = state;
+  return state.resources
+    .filter((entry) => entry.kind === kind && entry.remaining > 0 && tileAt(world, entry.x, entry.y) === 'sand')
+    .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+}
+
+/** Day: a clear morning on day two, the keeper down on the beach hauling driftwood and spearing fish. */
 function dayScene(seed, view) {
   const d = settle(createDirector(seed, view));
-  waitUntil(d, at(2, 'day', 0.35));
-  d.recording = true;
+  waitUntil(d, at(2, 'day', 0.3));
   stock(d.state, 'spear', 1);
-  gatherNear(d, 'stone');
-  gatherNear(d, 'wood');
-  record(d, 10);
-  gatherNear(d, 'wood');
+  const drift = shoreNode(d.state, 'wood') ?? shoreNode(d.state, 'reed');
+  if (drift) {
+    // Walk down to the beach the way a player would, on the landward side of the log.
+    const { spawn } = d.state.world;
+    const away = Math.hypot(drift.x - spawn.x, drift.y - spawn.y) || 1;
+    walkTo(d, drift.x - (drift.x - spawn.x) / away * 34, drift.y - (drift.y - spawn.y) / away * 34, 1800);
+  }
+  d.recording = true;
+  snapCamera(d.camera, d.state, view.width, view.height);
+  if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
+  record(d, 12);
+  const fish = d.state.resources.find((entry) => entry.kind === 'fish' && entry.remaining > 0 &&
+    Math.hypot(entry.x - d.state.player.x, entry.y - d.state.player.y) < 80);
+  if (fish) step(d, { actions: [{ type: 'interact', x: fish.x, y: fish.y }] });
+  else if (drift) step(d, { actions: [{ type: 'interact', x: drift.x, y: drift.y }] });
   record(d, 14);
   return d;
 }

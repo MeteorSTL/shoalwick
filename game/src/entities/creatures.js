@@ -1,4 +1,4 @@
-import { CREATURES, STEP } from '../config.js';
+import { BAIT, CREATURES, STEP, WAVE } from '../config.js';
 import { createRng } from '../rng.js';
 import { dropMistglass } from '../world/resources.js';
 import { isWalkable, tileCenter } from '../world/terrain.js';
@@ -8,26 +8,32 @@ import { moveBody } from './player.js';
 
 export function spawnNightCreatures(state) {
   const { world, player, time } = state;
+  if (time.waveDay === time.day) return;
+  time.waveDay = time.day;
   const random = createRng(state.seed, `creatures:${time.day}`);
   const candidates = [];
-  const minDistance = 207;
-  const maxDistance = 375;
   for (let row = 1; row < world.height - 1; row += 1) {
     for (let column = 1; column < world.width - 1; column += 1) {
       const point = tileCenter(world, column, row);
       const distance = Math.hypot(point.x - player.x, point.y - player.y);
-      if (distance >= minDistance && distance <= maxDistance && isWalkable(world, point.x, point.y, CREATURES.lurker.radius)) candidates.push(point);
+      const edge = Math.hypot(point.x - world.spawn.x, point.y - world.spawn.y) - state.fog.radius;
+      const score = Math.abs(edge) + Math.max(0, distance - WAVE.preferredDistance);
+      if (distance < WAVE.minDistance || !isWalkable(world, point.x, point.y, CREATURES.lurker.radius)) continue;
+      if (state.buildings.some((entry) => overlaps(entry, point.x, point.y, CREATURES.lurker.radius)) || closestLight(state, point)) continue;
+      candidates.push({ point, score });
     }
   }
+  candidates.sort((a, b) => a.score - b.score);
 
   const count = Math.min(11, 4 + time.day - 1);
   for (let index = 0; index < count && candidates.length; index += 1) {
     const kind = index > 1 && index % 3 === 2 ? 'lurker' : 'mistling';
     const { radius, health } = CREATURES[kind];
-    const [point] = candidates.splice(Math.floor(random() * candidates.length), 1);
-    if (state.buildings.some((entry) => overlaps(entry, point.x, point.y, radius)) ||
-        state.creatures.some((entry) => overlaps(entry, point.x, point.y, radius + 12)) ||
-        closestLight(state, point)) {
+    const cutoff = candidates[0].score + WAVE.fogBand;
+    const outsideBand = candidates.findIndex(({ score }) => score > cutoff);
+    const poolSize = outsideBand < 0 ? candidates.length : outsideBand;
+    const [{ point }] = candidates.splice(Math.floor(random() * poolSize), 1);
+    if (state.creatures.some((entry) => overlaps(entry, point.x, point.y, radius + 12))) {
       index -= 1;
       continue;
     }
@@ -76,6 +82,12 @@ function updateCreature(state, creature, playerLit) {
     return;
   }
 
+  const bait = creature.kind === 'mistling' && findBait(state, creature);
+  if (bait) {
+    pursueBait(state, creature, bait, tuning.speed);
+    return;
+  }
+
   const dx = state.player.x - creature.x;
   const dy = state.player.y - creature.y;
   const distance = Math.hypot(dx, dy);
@@ -104,6 +116,35 @@ function updateCreature(state, creature, playerLit) {
   resetSlam(creature);
   creature.aiState = 'chase';
   moveToward(state, creature, dx, dy, tuning.speed);
+}
+
+function findBait(state, creature) {
+  let closest = null;
+  let reach = BAIT.attractionRadius;
+  for (const bait of state.baits) {
+    const distance = Math.hypot(bait.x - creature.x, bait.y - creature.y);
+    if (distance > reach || closestLight(state, bait)) continue;
+    closest = bait;
+    reach = distance;
+  }
+  return closest;
+}
+
+function pursueBait(state, creature, bait, speed) {
+  const dx = bait.x - creature.x;
+  const dy = bait.y - creature.y;
+  resetSlam(creature);
+  if (Math.hypot(dx, dy) > BAIT.feedRadius) {
+    creature.aiState = 'lured';
+    moveToward(state, creature, dx, dy, speed);
+    return;
+  }
+  creature.aiState = 'feed';
+  if (bait.feeding) return;
+  bait.feeding = true;
+  bait.expiresAt = Math.min(bait.expiresAt, state.time.elapsed + BAIT.feedingDuration);
+  const { id, x, y } = bait;
+  state.events.push({ type: 'baitFeed', id, x, y, sourceId: creature.id });
 }
 
 function resetSlam(creature) {

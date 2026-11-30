@@ -25,6 +25,7 @@ export function attackCreature(state, creature) {
   state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
   if (creature.health === 0) {
     state.creatures.splice(state.creatures.indexOf(creature), 1);
+    state.events.push({ type: 'kill', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y });
     dropMistglass(state, creature.x, creature.y);
   } else {
     moveBody(state, creature, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);

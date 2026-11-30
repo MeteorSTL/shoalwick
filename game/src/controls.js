@@ -1,5 +1,5 @@
 // Turns one frame of raw input into simulation actions and HUD toggles while a run is in play.
-// Keys: WASD move · LMB act/build · RMB act · 1-7 or wheel select · C craft · E eat · F stoke · T torch.
+// Keys: WASD move · LMB act/build · RMB act · 1-7 or wheel select · C craft · E eat · F stoke · T torch · Q bait.
 
 import { BUILDINGS, ITEMS, SURVIVOR } from './config.js';
 import { canPlaceBuilding } from './systems/building.js';
@@ -36,6 +36,9 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
       actions.push(...stokeActions(state));
     } else if (code === 'KeyT') {
       actions.push({ type: 'torch' });
+    } else if (code === 'KeyQ' && input.pointer.inside) {
+      const at = worldAt(input.pointer);
+      actions.push({ type: 'bait', x: at.x, y: at.y });
     }
   }
 

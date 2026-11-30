@@ -120,6 +120,18 @@ export function ingestEvents(sys, state, camera = null) {
         spawnBurst(sys, ev.x, ev.y, 9, '#9CF7EE', 28, 80, 1.8, 3.4, 0.22, 0.42, 0);
         break;
       }
+      case 'kill':
+        spawnBurst(sys, ev.x, ev.y, 15, '#8DE8DF', 28, 86, 2, 4, 0.38, 0.66, 5);
+        break;
+      case 'bait':
+        addFloatingText(sys, ev.x, ev.y - 10, 'BAIT', '#F1CE8A');
+        break;
+      case 'baitFeed':
+        spawnBurst(sys, ev.x, ev.y, 6, '#F1CE8A', 18, 42, 1, 3, 0.2, 0.4, 30);
+        break;
+      case 'spoil':
+        addFloatingText(sys, state.player.x, state.player.y - 18, `${ev.count} FISH SPOILED`, '#F09B8C');
+        break;
       case 'break': {
         const color = ev.kind === 'palisade' || ev.kind === 'dryingRack' ? '#B88958' : '#8E99A6';
         spawnBurst(sys, ev.x, ev.y, 14, color, 28, 92, 2.5, 5, 0.35, 0.65, 50);

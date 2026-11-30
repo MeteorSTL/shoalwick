@@ -188,21 +188,21 @@ function drawFogPerimeter(ctx, state, camera, fogStrength, viewWidth, viewHeight
     ctx.stroke();
   }
 
-  // Rolling mist ribbons curling along the top/bottom fog edges
-  const ribbonCount = state.weather.kind === 'fog' ? 7 : 5;
+  // Soft layered coastal mist wisps (organic blurred gradients, never hard ovals)
+  const ribbonCount = state.weather.kind === 'fog' ? 6 : 4;
   for (let i = 0; i < ribbonCount; i += 1) {
     const dir = i % 2 === 0 ? 1 : -1;
-    const rx = ((t * (14 + i * 4) * dir + i * 270) % (viewWidth + 320) + (viewWidth + 320)) % (viewWidth + 320) - 160;
-    const ry = i < 3 ? 35 + i * 48 : viewHeight - 55 - (i - 3) * 44;
-    const rw = 160 + (i % 3) * 55;
-    const rh = 38 + (i % 2) * 20;
+    const rx = ((t * (12 + i * 3) * dir + i * 310) % (viewWidth + 460) + (viewWidth + 460)) % (viewWidth + 460) - 230;
+    const ry = i % 2 === 0 ? 28 + (i * 22) : viewHeight - 36 - (i * 18);
+    const rw = 240 + (i % 3) * 65;
 
-    const rGrad = ctx.createRadialGradient(rx, ry, 6, rx, ry, rw);
-    rGrad.addColorStop(0, `rgba(116, 168, 178, ${0.2 * intensity})`);
+    const rGrad = ctx.createRadialGradient(rx, ry, 10, rx, ry, rw);
+    rGrad.addColorStop(0, `rgba(116, 168, 178, ${0.12 * intensity})`);
+    rGrad.addColorStop(0.55, `rgba(74, 126, 138, ${0.06 * intensity})`);
     rGrad.addColorStop(1, 'rgba(66, 114, 126, 0)');
     ctx.fillStyle = rGrad;
     ctx.beginPath();
-    ctx.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2);
+    ctx.arc(rx, ry, rw, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -253,17 +253,18 @@ export function drawWeather(ctx, state, viewWidth, viewHeight) {
   }
 
   if (kind === 'fog') {
-    // Extra subtle drifting foreground mist wisps
+    // Extra subtle drifting foreground mist clouds
     ctx.save();
     for (let i = 0; i < 4; i += 1) {
-      const x = ((t * (20 + i * 6) + i * 360) % (viewWidth + 400)) - 200;
-      const y = 120 + i * (viewHeight * 0.21);
-      const grad = ctx.createRadialGradient(x, y, 10, x, y, 190);
-      grad.addColorStop(0, `rgba(166, 206, 212, ${0.18 * weight})`);
+      const x = ((t * (18 + i * 5) + i * 360) % (viewWidth + 500)) - 250;
+      const y = 90 + i * (viewHeight * 0.24);
+      const grad = ctx.createRadialGradient(x, y, 14, x, y, 240);
+      grad.addColorStop(0, `rgba(166, 206, 212, ${0.11 * weight})`);
+      grad.addColorStop(0.6, `rgba(130, 178, 186, ${0.05 * weight})`);
       grad.addColorStop(1, 'rgba(110, 158, 166, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.ellipse(x, y, 190, 44, 0, 0, Math.PI * 2);
+      ctx.arc(x, y, 240, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

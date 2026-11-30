@@ -179,6 +179,9 @@ export function playEventSounds(audio, state) {
         playTone(audio, { type: 'sine', freqStart: 170, freqEnd: 52, duration: 0.12, gain: 0.28 });
         playNoiseBurst(audio, { freq: 1400, freqEnd: 420, q: 1.1, duration: 0.1, gain: 0.2 });
         break;
+      case 'kill':
+        playTone(audio, { type: 'triangle', freqStart: 340, freqEnd: 135, duration: 0.24, gain: 0.14 });
+        break;
       case 'slam':
         playTone(audio, { type: 'sine', freqStart: 64, freqEnd: 26, duration: 0.22, gain: 0.32 });
         playNoiseBurst(audio, { freq: 540, freqEnd: 160, q: 1.0, duration: 0.18, gain: 0.28 });
