@@ -1,0 +1,129 @@
+// Turns one frame of raw input into simulation actions and HUD toggles while a run is in play.
+// Keys: WASD move · LMB act/build · RMB act · 1-7 or wheel select · C craft · E eat · F stoke · T torch.
+
+import { BUILDINGS, ITEMS, SURVIVOR } from './config.js';
+import { canPlaceBuilding } from './systems/building.js';
+import { hitTestHud } from './render/hud.js';
+import { screenToWorld } from './render/camera.js';
+
+/** Foods tried by E when the selected slot is not food: the most filling first. */
+const FOOD_ORDER = ['cookedFish', 'driedFish', 'berries', 'fish'];
+/** Seconds between repeated gathers or strikes while the left button is held. */
+const HOLD_REPEAT = 0.3;
+
+export function createControls() {
+  return { craftOpen: false, holdTimer: 0, preview: null };
+}
+
+/**
+ * Reads `frame` (from drainInput) and the held pointer, returns the actions for the next step and
+ * updates `controls` (craft drawer, build preview). `view` is the canvas's logical size.
+ */
+export function collectActions(controls, frame, input, state, camera, view, dt) {
+  const actions = [];
+  const { inventory } = state;
+  const worldAt = (point) => screenToWorld(camera, point.x, point.y, view.width, view.height);
+
+  for (const code of frame.pressed) {
+    if (code.startsWith('Digit')) {
+      const slot = Number(code.slice(5)) - 1;
+      if (slot >= 0 && slot < inventory.slots.length) actions.push({ type: 'select', slot });
+    } else if (code === 'KeyC' || code === 'Tab') {
+      controls.craftOpen = !controls.craftOpen;
+    } else if (code === 'KeyE') {
+      actions.push(...eatActions(state));
+    } else if (code === 'KeyF') {
+      actions.push(...stokeActions(state));
+    } else if (code === 'KeyT') {
+      actions.push({ type: 'torch' });
+    }
+  }
+
+  if (frame.wheel !== 0) {
+    const size = inventory.slots.length;
+    actions.push({ type: 'select', slot: (inventory.selected + frame.wheel + size * 4) % size });
+  }
+
+  const kit = buildKitSelected(state);
+  for (const click of frame.clicks) {
+    const hit = hitTestHud(click.x, click.y, state, view.width, view.height, { craftOpen: controls.craftOpen });
+    if (hit?.kind === 'slot') actions.push({ type: 'select', slot: hit.slot });
+    else if (hit?.kind === 'recipe') actions.push({ type: 'craft', recipe: hit.recipe });
+    else if (hit) continue;
+    else {
+      const at = worldAt(click);
+      if (kit && click.button === 0) {
+        const site = buildPreview(state, kit, at);
+        actions.push({ type: 'build', item: kit, x: site.x, y: site.y });
+      }
+      else actions.push({ type: 'interact', x: at.x, y: at.y });
+      controls.holdTimer = HOLD_REPEAT;
+    }
+  }
+
+  // Holding the button keeps chopping, digging or striking at the cursor.
+  if (input.mouseDown && !kit && frame.clicks.length === 0) {
+    controls.holdTimer -= dt;
+    if (controls.holdTimer <= 0 && !hitTestHud(input.pointer.x, input.pointer.y, state, view.width, view.height, { craftOpen: controls.craftOpen })) {
+      const at = worldAt(input.pointer);
+      actions.push({ type: 'interact', x: at.x, y: at.y });
+      controls.holdTimer = HOLD_REPEAT;
+    }
+  }
+
+  controls.preview = kit && input.pointer.inside ? buildPreview(state, kit, worldAt(input.pointer)) : null;
+  return actions;
+}
+
+/** The kit item in the selected slot, or null when the slot holds no buildable kit. */
+export function buildKitSelected(state) {
+  const slot = state.inventory.slots[state.inventory.selected];
+  return slot && ITEMS[slot.item]?.building ? slot.item : null;
+}
+
+/** Ghost of the selected kit at the cursor, pulled within reach so the green/red tint is honest. */
+export function buildPreview(state, item, at) {
+  const { player } = state;
+  const dx = at.x - player.x;
+  const dy = at.y - player.y;
+  const distance = Math.hypot(dx, dy);
+  const reach = SURVIVOR.reach - 2;
+  const scale = distance > reach ? reach / distance : 1;
+  const x = player.x + dx * scale;
+  const y = player.y + dy * scale;
+  const kind = ITEMS[item].building;
+  return { kind, item, x, y, valid: canPlaceBuilding(state, item, x, y), radius: BUILDINGS[kind].radius };
+}
+
+/** E: eat the selected food, else the most filling food in the bag, then reselect the old slot. */
+function eatActions(state) {
+  const { slots, selected } = state.inventory;
+  if (ITEMS[slots[selected]?.item]?.hunger) return [{ type: 'eat' }];
+  for (const food of FOOD_ORDER) {
+    const slot = slots.findIndex((entry) => entry?.item === food);
+    if (slot >= 0) return [{ type: 'select', slot }, { type: 'eat' }, { type: 'select', slot: selected }];
+  }
+  return [{ type: 'eat' }];
+}
+
+/** F: feed one driftwood to the nearest fire or lantern within reach. */
+function stokeActions(state) {
+  const { player, inventory } = state;
+  const wood = inventory.slots.findIndex((entry) => entry?.item === 'wood');
+  let target = null;
+  let best = SURVIVOR.reach;
+  for (const building of state.buildings) {
+    if (!BUILDINGS[building.kind].light) continue;
+    const distance = Math.hypot(building.x - player.x, building.y - player.y);
+    if (distance <= best) {
+      best = distance;
+      target = building;
+    }
+  }
+  if (!target || wood < 0) return [{ type: 'interact', x: player.x + player.facingX * 30, y: player.y + player.facingY * 30 }];
+  return [
+    { type: 'select', slot: wood },
+    { type: 'interact', x: target.x, y: target.y },
+    { type: 'select', slot: inventory.selected },
+  ];
+}

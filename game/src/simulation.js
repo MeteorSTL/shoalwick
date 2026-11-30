@@ -1,0 +1,89 @@
+import { DEFAULT_SEED, SURVIVOR } from './config.js';
+import { normalizeSeed } from './rng.js';
+import { generateTerrain } from './world/terrain.js';
+import { gatherResource, generateResources, regrowResources } from './world/resources.js';
+import { advanceTime, createFog, createTime } from './world/daynight.js';
+import { createWeather, updateWeather } from './world/weather.js';
+import { createPlayer, updatePlayer } from './entities/player.js';
+import { disperseCreatures, spawnNightCreatures, updateCreatures } from './entities/creatures.js';
+import { attackCreature } from './systems/combat.js';
+import { createInventory, selectedItem, selectSlot } from './systems/inventory.js';
+import { craft } from './systems/crafting.js';
+import { burnFuel, placeBuilding, updateLights, useBuilding } from './systems/building.js';
+import { eat, lightTorch, updateSurvival } from './systems/survival.js';
+
+export function createState(seed = DEFAULT_SEED) {
+  seed = normalizeSeed(seed);
+  const world = generateTerrain(seed);
+  const resources = generateResources(world, seed);
+  return {
+    seed, status: 'playing', deathCause: null, nextId: resources.length + 1,
+    time: createTime(), fog: createFog(), weather: createWeather(), world, resources,
+    player: createPlayer(world.spawn), inventory: createInventory(),
+    buildings: [], creatures: [], lights: [], events: [],
+  };
+}
+
+export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {}) {
+  state.events.length = 0;
+  if (state.status !== 'playing') return state.events;
+
+  updatePlayer(state, moveX, moveY);
+  for (const action of actions) {
+    const reason = applyAction(state, action);
+    if (reason) state.events.push({ type: 'actionFailed', action: action.type, reason });
+  }
+  updateSurvival(state);
+  if (state.status !== 'playing') return state.events;
+
+  const changed = advanceTime(state);
+  if (changed && state.time.phase === 'day') updateWeather(state);
+  regrowResources(state);
+  burnFuel(state);
+  updateLights(state);
+  if (changed && state.time.phase === 'night') spawnNightCreatures(state);
+  if (changed && state.time.phase === 'dawn') disperseCreatures(state);
+  if (state.time.phase === 'night') updateCreatures(state);
+  return state.events;
+}
+
+function applyAction(state, action) {
+  switch (action.type) {
+    case 'select': return selectSlot(state.inventory, action.slot) ? null : 'invalidSlot';
+    case 'interact': return interact(state, action.x, action.y);
+    case 'craft': return craft(state, action.recipe);
+    case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
+    case 'eat': return eat(state);
+    case 'torch': return lightTorch(state);
+    default: return 'unknownAction';
+  }
+}
+
+function interact(state, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
+  const creature = nearestTarget(state.creatures, x, y);
+  if (creature) return attackCreature(state, creature);
+  const resource = nearestTarget(state.resources, x, y);
+  const building = nearestTarget(state.buildings, x, y);
+  const target = resource && (!building || targetDistance(resource, x, y) < targetDistance(building, x, y)) ? resource : building;
+  if (!target) return 'noTarget';
+  if (targetDistance(target, state.player.x, state.player.y) > SURVIVOR.reach) return 'outOfReach';
+  return target === resource ? gatherResource(state, resource) : useBuilding(state, building);
+}
+
+function nearestTarget(entries, x, y) {
+  let target = null;
+  let closest = Infinity;
+  for (const entry of entries) {
+    if (entry.remaining === 0) continue;
+    const distance = targetDistance(entry, x, y);
+    if (distance >= closest || distance > Math.max(SURVIVOR.targetRadius, entry.radius ?? 0)) continue;
+    target = entry;
+    closest = distance;
+  }
+  return target;
+}
+
+function targetDistance(entry, x, y) {
+  return Math.hypot(entry.x - x, entry.y - y);
+}

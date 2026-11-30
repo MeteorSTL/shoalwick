@@ -1,0 +1,246 @@
+// Screenshot scenes behind ?shot=cover|day|craft|storm. Each one plays the real rules forward from
+// a fresh island with a scripted keeper: it stocks the bag through the game's own inventory, crafts
+// and places with the same actions a player sends, keeps its fire fed and its belly full, and walks
+// with ordinary movement. The same seed always gives the same frame.
+
+import { COMBAT, CREATURES, RECIPES, STEP, WEATHER } from './config.js';
+import { createState, stepSimulation } from './simulation.js';
+import { addItem, countItem } from './systems/inventory.js';
+import { createRng } from './rng.js';
+import { buildPreview, createControls } from './controls.js';
+import { createCamera, snapCamera, updateCamera } from './render/camera.js';
+import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
+import { createSceneCache, drawScene } from './render/scene.js';
+
+
+function createDirector(seed, view) {
+  const state = createState(seed);
+  const camera = createCamera(state.player.x, state.player.y);
+  return { state, view, camera, fx: createParticleSystem(), controls: createControls(), recording: false, fire: null };
+}
+
+/** One simulation step; while recording, its events also feed the particles and camera. */
+function step(director, input = {}) {
+  const { state, fx, camera, view } = director;
+  const events = stepSimulation(state, input);
+  if (director.recording) {
+    ingestEvents(fx, state, camera);
+    updateParticles(fx, state, STEP);
+    updateCamera(camera, state, view.width, view.height, STEP, director.pointer ?? null);
+  }
+  return events;
+}
+
+function slotOf(state, item) {
+  return state.inventory.slots.findIndex((slot) => slot?.item === item);
+}
+
+/** Tops the bag up to `count` of `item` (what a keeper would have gathered off-camera). */
+function stock(state, item, count) {
+  const missing = count - countItem(state.inventory, item);
+  if (missing > 0) addItem(state.inventory, item, missing);
+}
+
+function select(director, item) {
+  const slot = slotOf(director.state, item);
+  if (slot >= 0) step(director, { actions: [{ type: 'select', slot }] });
+}
+
+/** Crafts `recipe` from stocked materials and places the kit at an offset from the keeper. */
+function craftAndPlace(director, recipe, dx, dy) {
+  const { state } = director;
+  for (const [item, count] of Object.entries(RECIPES[recipe].cost)) stock(state, item, count);
+  step(director, { actions: [{ type: 'craft', recipe }] });
+  const kit = RECIPES[recipe].item;
+  for (let turn = 0; turn < 12; turn += 1) {
+    const angle = Math.atan2(dy, dx) + (turn % 2 ? 1 : -1) * Math.ceil(turn / 2) * 0.35;
+    const distance = Math.hypot(dx, dy);
+    const x = state.player.x + Math.cos(angle) * distance;
+    const y = state.player.y + Math.sin(angle) * distance;
+    const events = step(director, { actions: [{ type: 'build', item: kit, x, y }] });
+    if (events.some((event) => event.type === 'build')) return state.buildings[state.buildings.length - 1];
+  }
+  return null;
+}
+
+/** Walks the keeper toward (x, y) with ordinary movement for at most `ticks` steps. */
+function walkTo(director, x, y, ticks = 240, keep = true) {
+  const { state } = director;
+  for (let tick = 0; tick < ticks; tick += 1) {
+    const dx = x - state.player.x;
+    const dy = y - state.player.y;
+    if (Math.hypot(dx, dy) < 4) return;
+    const length = Math.hypot(dx, dy);
+    step(director, { moveX: dx / length, moveY: dy / length, actions: keep ? keepAlive(director) : [] });
+  }
+}
+
+/** The keeper's habits: feed the home fire below 45% and eat below half hunger. */
+function keepAlive(director) {
+  const { state, fire } = director;
+  const actions = [];
+  if (state.status !== 'playing') return actions;
+  const held = state.inventory.selected;
+  if (fire && state.buildings.includes(fire) && fire.fuel < fire.maxFuel * 0.45 &&
+      Math.hypot(fire.x - state.player.x, fire.y - state.player.y) < 80) {
+    stock(state, 'wood', 2);
+    actions.push({ type: 'select', slot: slotOf(state, 'wood') }, { type: 'interact', x: fire.x, y: fire.y });
+  }
+  if (state.player.hunger < 50) {
+    stock(state, 'cookedFish', 1);
+    actions.push({ type: 'select', slot: slotOf(state, 'cookedFish') }, { type: 'eat' });
+  }
+  if (actions.length) actions.push({ type: 'select', slot: held });
+  return actions;
+}
+
+/** Lets time run with the keeper at rest until `done(state)` holds. */
+function waitUntil(director, done, limit = 60 * 60 * 30) {
+  for (let tick = 0; tick < limit && !done(director.state); tick += 1) {
+    step(director, { actions: keepAlive(director) });
+  }
+}
+
+const at = (day, phase, progress = 0) => (state) => state.time.day > day ||
+  (state.time.day === day && state.time.phase === phase && state.time.phaseProgress >= progress);
+
+/** The opening every scene shares: a campfire by the spawn on day one, fed through each night. */
+function settle(director) {
+  const { state } = director;
+  stock(state, 'cookedFish', 2);
+  director.fire = craftAndPlace(director, 'campfire', 40, 28);
+  stock(state, 'wood', 4);
+  return director;
+}
+
+/** Strikes the nearest resource of `kind` within reach, if any (a gather popup for the frame). */
+function gatherNear(director, kind) {
+  const { state } = director;
+  const node = state.resources
+    .filter((entry) => entry.kind === kind && entry.remaining > 0)
+    .sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
+  if (!node) return;
+  walkTo(director, node.x + (state.player.x < node.x ? -40 : 40), node.y + 10, 200);
+  step(director, { actions: [{ type: 'interact', x: node.x, y: node.y }] });
+}
+
+/** Runs `ticks` steps while recording, so particles and camera settle like live play. */
+function record(director, ticks, plan = () => ({})) {
+  director.recording = true;
+  for (let tick = 0; tick < ticks; tick += 1) step(director, plan(tick));
+}
+
+/** Cover: day three, the fog rolling in at nightfall; a walled camp holds the light against both threats. */
+function coverScene(seed, view) {
+  const d = settle(createDirector(seed, view));
+  waitUntil(d, at(3, 'dusk', 0.45));
+  const home = { x: d.state.player.x, y: d.state.player.y };
+  craftAndPlace(d, 'lantern', -70, -18);
+  craftAndPlace(d, 'dryingRack', -30, 58);
+  walkTo(d, home.x + 64, home.y, 120);
+  for (const dy of [-46, 0, 46]) craftAndPlace(d, 'palisade', 70, dy);
+  walkTo(d, home.x, home.y, 120);
+  stock(d.state, 'spear', 1);
+  stock(d.state, 'wood', 5);
+  stock(d.state, 'stone', 3);
+  stock(d.state, 'berries', 2);
+  stock(d.state, 'torch', 1);
+  select(d, 'spear');
+  waitUntil(d, at(3, 'night', 0.06));
+  snapCamera(d.camera, d.state, view.width, view.height, 70, 0);
+  d.pointer = { x: view.width * 0.68, y: view.height * 0.5 };
+  record(d, 150, (tick) => ({ actions: tick === 0 ? [{ type: 'torch' }] : keepAlive(d) }));
+  gatherNear(d, 'wood');
+  record(d, 16);
+  return d;
+}
+
+/** Day: a clear morning on day two, the keeper working the shore. */
+function dayScene(seed, view) {
+  const d = settle(createDirector(seed, view));
+  waitUntil(d, at(2, 'day', 0.35));
+  d.recording = true;
+  stock(d.state, 'spear', 1);
+  gatherNear(d, 'stone');
+  gatherNear(d, 'wood');
+  record(d, 10);
+  gatherNear(d, 'wood');
+  record(d, 14);
+  return d;
+}
+
+/** Craft: dusk of day two, the craft drawer open and a lantern post ghosted beside the fire. */
+function craftScene(seed, view) {
+  const d = settle(createDirector(seed, view));
+  waitUntil(d, at(2, 'dusk', 0.2));
+  stock(d.state, 'wood', 6);
+  stock(d.state, 'stone', 4);
+  stock(d.state, 'reed', 2);
+  stock(d.state, 'mistglass', 1);
+  step(d, { actions: [{ type: 'craft', recipe: 'lantern' }] });
+  select(d, 'lanternKit');
+  record(d, 30);
+  d.controls.craftOpen = true;
+  // The cursor rests on the first open patch of ground within reach, as a player's would.
+  for (let turn = 0; turn < 16; turn += 1) {
+    const angle = Math.PI * 1.1 + turn * 0.4;
+    const site = { x: d.state.player.x + Math.cos(angle) * 62, y: d.state.player.y + Math.sin(angle) * 62 };
+    d.controls.preview = buildPreview(d.state, 'lanternKit', site);
+    if (d.controls.preview.valid) break;
+  }
+  return d;
+}
+
+/** The first seed from `seed` whose `day` dawns with rain, read from the same draw the weather uses. */
+function rainySeed(seed, day) {
+  for (let offset = 0; offset < 500; offset += 1) {
+    const candidate = (seed + offset) >>> 0;
+    if (createRng(candidate, `weather:${day}`)() < WEATHER.rainChance) return candidate;
+  }
+  return seed;
+}
+
+/** Storm: a rain-lashed second night; the keeper steps to the light's edge and spears a lurker. */
+function stormScene(seed, view) {
+  const d = settle(createDirector(rainySeed(seed, 2), view));
+  stock(d.state, 'spear', 1);
+  select(d, 'spear');
+  waitUntil(d, at(2, 'night', 0.12));
+  d.recording = true;
+  snapCamera(d.camera, d.state, view.width, view.height);
+  const target = () => d.state.creatures
+    .slice()
+    .sort((a, b) => (b.kind === 'lurker') - (a.kind === 'lurker') ||
+      Math.hypot(a.x - d.state.player.x, a.y - d.state.player.y) - Math.hypot(b.x - d.state.player.x, b.y - d.state.player.y))[0];
+  for (let tick = 0; tick < 360; tick += 1) {
+    const prey = target();
+    if (!prey) break;
+    const distance = Math.hypot(prey.x - d.state.player.x, prey.y - d.state.player.y);
+    if (distance <= COMBAT.spearReach + CREATURES[prey.kind].radius - 4) {
+      const events = step(d, { actions: [{ type: 'interact', x: prey.x, y: prey.y }] });
+      if (events.some((event) => event.type === 'hit')) {
+        record(d, 6);
+        return d;
+      }
+    } else {
+      const dx = prey.x - d.state.player.x;
+      const dy = prey.y - d.state.player.y;
+      step(d, { moveX: dx / distance, moveY: dy / distance, actions: keepAlive(d) });
+    }
+  }
+  record(d, 10);
+  return d;
+}
+
+const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene };
+
+/** Plays scene `name` with `seed` and draws its last frame onto `ctx` at the logical `view` size. */
+export function renderShot(ctx, view, name, seed) {
+  const scene = SCENES[name] ?? SCENES.cover;
+  const director = scene(seed, view);
+  if (!director.recording) snapCamera(director.camera, director.state, view.width, view.height);
+  const cache = createSceneCache(director.state);
+  drawScene(ctx, view, director.state, director.camera, cache, director.fx, director.controls);
+  return director;
+}
+

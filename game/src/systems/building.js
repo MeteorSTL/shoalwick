@@ -1,0 +1,96 @@
+import { BUILDINGS, ITEMS, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../config.js';
+import { countItem, exchangeItems, removeItem, selectedItem } from './inventory.js';
+import { isWalkable } from '../world/terrain.js';
+
+export function canPlaceBuilding(state, item, x, y) {
+  return placementFailure(state, item, x, y) === null;
+}
+
+function placementFailure(state, item, x, y) {
+  const building = Object.hasOwn(ITEMS, item) && ITEMS[item].building;
+  if (!building || countItem(state.inventory, item) === 0) return 'needKit';
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
+  if (Math.hypot(x - state.player.x, y - state.player.y) > SURVIVOR.reach) return 'outOfReach';
+  const { radius } = BUILDINGS[building];
+  if (!isWalkable(state.world, x, y, radius)) return 'needsLand';
+  if (overlaps(state.player, x, y, radius) ||
+      state.buildings.some((entry) => overlaps(entry, x, y, radius)) ||
+      state.creatures.some((entry) => overlaps(entry, x, y, radius)) ||
+      state.resources.some((entry) => Math.hypot(entry.x - x, entry.y - y) < radius + 9)) return 'siteOccupied';
+  return null;
+}
+
+export function overlaps(entity, x, y, radius) {
+  return Math.hypot(entity.x - x, entity.y - y) < entity.radius + radius;
+}
+
+export function placeBuilding(state, item, x, y) {
+  const failure = placementFailure(state, item, x, y);
+  if (failure) return failure;
+  const kind = ITEMS[item].building;
+  const { radius, health, fuel = 0, maxFuel = 0 } = BUILDINGS[kind];
+  removeItem(state.inventory, item);
+  state.buildings.push({ id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 });
+  state.events.push({ type: 'build', kind, x, y });
+  return null;
+}
+
+export function useBuilding(state, building) {
+  const { inventory } = state;
+  const item = selectedItem(inventory);
+  const { kind, x, y } = building;
+  const config = BUILDINGS[kind];
+  if (kind === 'dryingRack') {
+    if (item !== 'fish') return 'selectFish';
+    return prepareFish(state, building, 'driedFish');
+  }
+  if (!config.light) return 'noAction';
+  if (item === 'fish') {
+    if (building.fuel <= 0) return 'fireOut';
+    return prepareFish(state, building, 'cookedFish');
+  }
+  if (item !== 'wood') return 'selectFuel';
+  if (building.fuel >= building.maxFuel) return 'fireFull';
+  removeItem(inventory, 'wood');
+  building.fuel = Math.min(building.maxFuel, building.fuel + config.woodFuel);
+  state.events.push({ type: 'fuel', x, y });
+  return null;
+}
+
+function prepareFish(state, building, item) {
+  const failure = exchangeItems(state.inventory, { fish: 1 }, item);
+  if (failure) return failure;
+  building.cookingTimer = VISUAL_TIMING.cook;
+  const { x, y } = building;
+  state.events.push({ type: 'cook', item, x, y });
+  return null;
+}
+
+export function burnFuel(state) {
+  const burnRate = state.weather.kind === 'rain' ? WEATHER.rainBurnRate : 1;
+  for (const building of state.buildings) {
+    building.fuel = Math.max(0, building.fuel - STEP * burnRate);
+    if (building.hitTimer > 0) building.hitTimer = Math.max(0, building.hitTimer - STEP);
+    if (building.cookingTimer > 0) building.cookingTimer = Math.max(0, building.cookingTimer - STEP);
+  }
+  state.player.torchFuel = Math.max(0, state.player.torchFuel - STEP * burnRate);
+}
+
+export function updateLights(state) {
+  state.lights.length = 0;
+  for (const { id, kind, x, y, fuel } of state.buildings) {
+    if (fuel > 0) state.lights.push({ id, kind, x, y, radius: BUILDINGS[kind].light });
+  }
+  if (state.player.torchFuel > 0) {
+    const { x, y } = state.player;
+    state.lights.push({ id: 0, kind: 'torch', x, y, radius: SURVIVOR.torchRadius });
+  }
+}
+
+export function damageBuilding(state, building, amount) {
+  building.health = Math.max(0, building.health - amount);
+  building.hitTimer = VISUAL_TIMING.hit;
+  if (building.health > 0) return;
+  state.buildings.splice(state.buildings.indexOf(building), 1);
+  state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
+}

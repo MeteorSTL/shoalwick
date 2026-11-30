@@ -1,0 +1,256 @@
+// Day/night ambient lighting, warm lantern/campfire pools, encroaching coastal fog wall, and weather effects.
+
+import { worldToScreen } from './camera.js';
+
+export function createLightingLayer() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 360;
+  return {
+    canvas,
+    ctx: canvas.getContext('2d'),
+  };
+}
+
+function getAmbientOverlay(time) {
+  const { phase, phaseProgress } = time;
+  const p = Math.max(0, Math.min(1, phaseProgress || 0));
+
+  if (phase === 'day') {
+    return { r: 255, g: 245, b: 215, alpha: 0, warmWash: 0.05 };
+  }
+  if (phase === 'dusk') {
+    // Kept strictly <= 0.38 so dusk cover screenshots stay crisp, vivid, and never muddy.
+    const alpha = 0.06 + p * 0.32;
+    return { r: 46, g: 24, b: 36, alpha, warmWash: 0.12 * (1 - p * 0.4) };
+  }
+  if (phase === 'night') {
+    const rise = Math.min(1, p * 4);
+    const alpha = 0.42 + rise * 0.36; // max 0.78
+    return { r: 7, g: 19, b: 29, alpha, warmWash: 0 };
+  }
+  // dawn
+  const alpha = 0.74 * (1 - p);
+  return { r: 36, g: 32, b: 56, alpha, warmWash: 0.1 * p };
+}
+
+export function drawLightingAndFog(ctx, state, camera, lightingLayer, viewWidth, viewHeight) {
+  const ambient = getAmbientOverlay(state.time);
+  const elapsed = state.time.elapsed;
+
+  // 1. Subtle golden sun / twilight horizon wash
+  if (ambient.warmWash > 0.005) {
+    ctx.save();
+    const wash = ctx.createLinearGradient(0, 0, 0, viewHeight);
+    if (state.time.phase === 'dusk') {
+      wash.addColorStop(0, `rgba(224, 108, 56, ${ambient.warmWash})`);
+      wash.addColorStop(1, 'rgba(60, 26, 40, 0)');
+    } else if (state.time.phase === 'dawn') {
+      wash.addColorStop(0, `rgba(236, 170, 124, ${ambient.warmWash})`);
+      wash.addColorStop(1, 'rgba(38, 34, 62, 0)');
+    } else {
+      wash.addColorStop(0, `rgba(255, 246, 214, ${ambient.warmWash})`);
+      wash.addColorStop(1, 'rgba(255, 246, 214, 0)');
+    }
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    ctx.restore();
+  }
+
+  // 2. Darkness lightmap carved cleanly by active fires, lanterns, and torch
+  if (ambient.alpha > 0.01) {
+    const lw = Math.max(320, Math.round(viewWidth * 0.5));
+    const lh = Math.max(180, Math.round(viewHeight * 0.5));
+    if (lightingLayer.canvas.width !== lw || lightingLayer.canvas.height !== lh) {
+      lightingLayer.canvas.width = lw;
+      lightingLayer.canvas.height = lh;
+    }
+
+    const lctx = lightingLayer.ctx;
+    const sx = lw / viewWidth;
+    const sy = lh / viewHeight;
+
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.clearRect(0, 0, lw, lh);
+    lctx.fillStyle = `rgba(${ambient.r}, ${ambient.g}, ${ambient.b}, ${ambient.alpha})`;
+    lctx.fillRect(0, 0, lw, lh);
+
+    // Punch light pools out of darkness
+    lctx.globalCompositeOperation = 'destination-out';
+
+    // Subtle personal visibility halo around player so Wick-Keeper is always legible
+    const pScreen = worldToScreen(camera, state.player.x, state.player.y, viewWidth, viewHeight);
+    const pRad = 44 * camera.zoom * sx;
+    const pGrad = lctx.createRadialGradient(pScreen.x * sx, pScreen.y * sy, pRad * 0.15, pScreen.x * sx, pScreen.y * sy, pRad);
+    pGrad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+    pGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    lctx.fillStyle = pGrad;
+    lctx.beginPath();
+    lctx.arc(pScreen.x * sx, pScreen.y * sy, pRad, 0, Math.PI * 2);
+    lctx.fill();
+
+    // Active world light sources
+    for (const light of state.lights) {
+      const pos = worldToScreen(camera, light.x, light.y, viewWidth, viewHeight);
+      const isLantern = light.kind === 'lantern';
+      const flicker = isLantern
+        ? 1 + Math.sin(elapsed * 3.5 + (light.id || 1)) * 0.015
+        : 1 + Math.sin(elapsed * 11 + (light.id || 1)) * 0.035 + Math.cos(elapsed * 17) * 0.02;
+      const radius = light.radius * 1.18 * camera.zoom * sx * flicker;
+
+      const grad = lctx.createRadialGradient(pos.x * sx, pos.y * sy, radius * 0.18, pos.x * sx, pos.y * sy, radius);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      grad.addColorStop(0.62, 'rgba(0, 0, 0, 0.88)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      lctx.fillStyle = grad;
+      lctx.beginPath();
+      lctx.arc(pos.x * sx, pos.y * sy, radius, 0, Math.PI * 2);
+      lctx.fill();
+    }
+
+    ctx.save();
+    ctx.drawImage(lightingLayer.canvas, 0, 0, viewWidth, viewHeight);
+    ctx.restore();
+  }
+
+  // 3. Warm incandescent bloom halos on lights (readable in both dusk & night!)
+  if (state.lights.length > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const boost = state.time.phase === 'day' ? 0.14 : state.time.phase === 'dusk' ? 0.34 : 0.44;
+    const mistyExpand = state.weather.kind === 'fog' ? 1.16 : 1;
+
+    for (const light of state.lights) {
+      const pos = worldToScreen(camera, light.x, light.y, viewWidth, viewHeight);
+      const isLantern = light.kind === 'lantern';
+      const flicker = isLantern ? 1 : 1 + Math.sin(elapsed * 12 + (light.id || 1)) * 0.03;
+      const r = light.radius * camera.zoom * flicker * mistyExpand;
+
+      const grad = ctx.createRadialGradient(pos.x, pos.y, r * 0.05, pos.x, pos.y, r);
+      if (isLantern) {
+        grad.addColorStop(0, `rgba(255, 242, 184, ${boost})`);
+        grad.addColorStop(0.55, `rgba(245, 182, 72, ${boost * 0.42})`);
+        grad.addColorStop(1, 'rgba(245, 182, 72, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(255, 198, 96, ${boost})`);
+        grad.addColorStop(0.5, `rgba(232, 118, 38, ${boost * 0.45})`);
+        grad.addColorStop(1, 'rgba(180, 68, 22, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 4. Encroaching coastal Fog Wall framing screen perimeter during dusk/night/fog
+  const fogStrength = Math.max(state.time.fog || 0, state.weather.kind === 'fog' ? 0.55 : 0);
+  if (fogStrength > 0.14) {
+    drawFogPerimeter(ctx, state, fogStrength, viewWidth, viewHeight);
+  }
+}
+
+function drawFogPerimeter(ctx, state, fogStrength, viewWidth, viewHeight) {
+  const t = state.time.elapsed;
+  const intensity = Math.min(1, (fogStrength - 0.12) / 0.88);
+  const edgeDepth = 75 + intensity * 125;
+
+  ctx.save();
+  // Deep teal-slate fog vignette along screen edges (leaves center bright and crisp!)
+  const rad = Math.max(viewWidth, viewHeight) * 0.65;
+  const inner = Math.max(120, rad - edgeDepth * 1.45);
+  const vGrad = ctx.createRadialGradient(
+    viewWidth * 0.46,
+    viewHeight * 0.5,
+    inner,
+    viewWidth * 0.5,
+    viewHeight * 0.5,
+    rad,
+  );
+  vGrad.addColorStop(0, 'rgba(20, 50, 62, 0)');
+  vGrad.addColorStop(0.65, `rgba(24, 58, 70, ${0.24 * intensity})`);
+  vGrad.addColorStop(1, `rgba(18, 46, 58, ${0.62 * intensity})`);
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+  // Rolling mist ribbons curling along the fog perimeter
+  const ribbonCount = state.weather.kind === 'fog' ? 7 : 5;
+  for (let i = 0; i < ribbonCount; i += 1) {
+    const dir = i % 2 === 0 ? 1 : -1;
+    const rx = ((t * (14 + i * 4) * dir + i * 270) % (viewWidth + 320) + (viewWidth + 320)) % (viewWidth + 320) - 160;
+    const ry = i < 3 ? 35 + i * 48 : viewHeight - 55 - (i - 3) * 44;
+    const rw = 160 + (i % 3) * 55;
+    const rh = 38 + (i % 2) * 20;
+
+    const rGrad = ctx.createRadialGradient(rx, ry, 6, rx, ry, rw);
+    rGrad.addColorStop(0, `rgba(116, 168, 178, ${0.2 * intensity})`);
+    rGrad.addColorStop(1, 'rgba(66, 114, 126, 0)');
+    ctx.fillStyle = rGrad;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawWeather(ctx, state, viewWidth, viewHeight) {
+  const kind = state.weather?.kind || 'clear';
+  const t = state.time.elapsed;
+
+  if (kind === 'rain') {
+    ctx.save();
+    // Subtle cool squall wash
+    ctx.fillStyle = 'rgba(18, 42, 58, 0.12)';
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    // Slanted silver-blue rain streaks (deterministic per elapsed time)
+    ctx.strokeStyle = 'rgba(184, 218, 232, 0.46)';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const dropCount = 86;
+    for (let i = 0; i < dropCount; i += 1) {
+      const seed = (i * 1973 + 9277) % 10000;
+      const speed = 520 + (seed % 220);
+      const x = ((seed * 1.37 - t * 140) % (viewWidth + 120) + (viewWidth + 120)) % (viewWidth + 120) - 60;
+      const y = ((seed * 2.13 + t * speed) % (viewHeight + 80)) - 40;
+      const len = 18 + (seed % 10);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * 0.28, y + len);
+    }
+    ctx.stroke();
+
+    // Expanding raindrop puddle ripples
+    ctx.strokeStyle = 'rgba(202, 232, 240, 0.34)';
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 16; i += 1) {
+      const cycle = (t * 1.8 + i * 0.31) % 1;
+      const rx = ((i * 317 + 91) % Math.max(1, viewWidth - 100)) + 50;
+      const ry = ((i * 211 + 67) % Math.max(1, viewHeight - 120)) + 60;
+      ctx.globalAlpha = (1 - cycle) * 0.45;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, 2 + cycle * 11, 1 + cycle * 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (kind === 'fog') {
+    // Extra subtle drifting foreground mist wisps
+    ctx.save();
+    for (let i = 0; i < 4; i += 1) {
+      const x = ((t * (20 + i * 6) + i * 360) % (viewWidth + 400)) - 200;
+      const y = 120 + i * (viewHeight * 0.21);
+      const grad = ctx.createRadialGradient(x, y, 10, x, y, 190);
+      grad.addColorStop(0, 'rgba(166, 206, 212, 0.13)');
+      grad.addColorStop(1, 'rgba(110, 158, 166, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 190, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
