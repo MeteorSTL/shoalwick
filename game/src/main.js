@@ -9,6 +9,7 @@ import { createInput, drainInput, readMovement } from './input.js';
 import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
 import { collectActions, createControls, noteChestEvents } from './controls.js';
 import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
+import { noteCampEvents } from './ui/campLog.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
 // shots.js (the screenshot scenes) is loaded on demand below: players never download it.
@@ -76,6 +77,7 @@ function absorbEvents(run, events) {
     else if (event.type === 'kill' && event.kind === 'wickeater') game.hitstop = Math.max(game.hitstop, HITSTOP.boss);
   }
   noteChestEvents(run.controls, events);
+  noteCampEvents(run.controls.log, events, state);
   ingestEvents(run.fx, state, run.camera);
   playEventSounds(audio, state);
 }

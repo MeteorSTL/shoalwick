@@ -8,6 +8,7 @@ import { hitTestHud } from './render/hud.js';
 import { screenToWorld } from './render/camera.js';
 import { reachableChest } from './systems/storage.js';
 import { AUTO_FUEL_SWITCH, hitChestPanel } from './ui/chestPanel.js';
+import { createCampLog } from './ui/campLog.js';
 
 /** Foods tried by E when the selected slot is not food: the most filling first. */
 const FOOD_ORDER = ['cookedMeat', 'cookedFish', 'driedFish', 'berries', 'egg', 'meat', 'fish'];
@@ -17,7 +18,7 @@ const THROWN = new Set(['spear', 'glassSpear']);
 const HOLD_REPEAT = 0.3;
 
 export function createControls() {
-  return { craftOpen: false, holdTimer: 0, preview: null, chestId: null };
+  return { craftOpen: false, holdTimer: 0, preview: null, chestId: null, log: createCampLog() };
 }
 
 /** The open chest while the keeper still stands within reach of it; closes it otherwise. */

@@ -10,6 +10,7 @@ import { drawPlayer } from './drawKeeper.js';
 import { drawAnimals } from './drawAnimals.js';
 import { drawHud } from './hud.js';
 import { drawChestPanel } from '../ui/chestPanel.js';
+import { drawCampLog } from '../ui/campLog.js';
 import { openChest } from '../controls.js';
 import { drawBossRemains, drawFloatingTexts, drawParticles } from './particles.js';
 
@@ -55,4 +56,5 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   drawHud(ctx, state, width, height, { craftOpen: Boolean(controls?.craftOpen) });
   const chest = controls ? openChest(controls, state) : null;
   if (chest) drawChestPanel(ctx, view, chest);
+  if (controls?.log && !controls.craftOpen) drawCampLog(ctx, view, controls.log);
 }

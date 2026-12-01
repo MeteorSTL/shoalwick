@@ -10,6 +10,7 @@ import { createRng } from './rng.js';
 import { tileAt } from './world/terrain.js';
 import { weatherKindForDay } from './world/weather.js';
 import { buildPreview, createControls } from './controls.js';
+import { noteCampEvents } from './ui/campLog.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
 import { createSceneCache, drawScene } from './render/scene.js';
@@ -25,6 +26,7 @@ function createDirector(seed, view) {
 function step(director, input = {}) {
   const { state, fx, camera, view } = director;
   const events = stepSimulation(state, input);
+  noteCampEvents(director.controls.log, events, state);
   if (director.recording) {
     ingestEvents(fx, state, camera);
     updateParticles(fx, state, STEP);
