@@ -154,9 +154,9 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
 
 function buildCraftRows(x, topY, w) {
   const all = Object.keys(RECIPES);
-  const rowH = all.length > 13 ? 29 : all.length > 12 ? 30 : all.length > 10 ? 32 : all.length > 7 ? 36 : 44;
-  const headerH = all.length > 13 ? 20 : all.length > 12 ? 22 : 26;
-  const groupH = all.length > 13 ? 13 : all.length > 12 ? 14 : 16;
+  const rowH = all.length > 12 ? 34 : all.length > 10 ? 36 : all.length > 7 ? 38 : 44;
+  const headerH = 30;
+  const groupH = 19;
   const rows = [];
   const recipeIds = [];
   const recipeRects = {};
@@ -172,7 +172,7 @@ function buildCraftRows(x, topY, w) {
       y += rowH;
     }
   }
-  return { x, y: topY, w, h: (y - topY) + 6, headerH, rowH, groupH, rows, recipeIds, recipeRects };
+  return { x, y: topY, w, h: (y - topY) + 8, headerH, rowH, groupH, rows, recipeIds, recipeRects };
 }
 
 export function getHudLayout(viewW, viewH, state) {
@@ -341,33 +341,34 @@ function drawHotbar(ctx, state, { hotbar, slots }) {
 
 function drawCraftDrawer(ctx, state, rect) {
   drawBrassPanel(ctx, rect.x, rect.y, rect.w, rect.h);
-  const tight = rect.rowH <= 34;
+  const tight = rect.rowH <= 35;
   ctx.save();
   ctx.font = `bold 13px ${SERIF}`; ctx.fillStyle = '#FFE4A8';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 15);
+  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 17);
 
   for (const row of rect.rows) {
     if (row.kind === 'header') {
       ctx.font = `10px ${UI}`; ctx.fillStyle = '#D9B166'; ctx.textAlign = 'left';
-      ctx.fillText(row.label, row.x + 4, row.y + row.h * 0.5 + 1);
-      line(ctx, row.x + ctx.measureText(row.label).width + 10, row.y + row.h * 0.5 + 1, row.x + row.w - 2, row.y + row.h * 0.5 + 1, 'rgba(186,141,75,0.35)', 1);
+      const hy = row.y + row.h * 0.5 + 1;
+      ctx.fillText(row.label, row.x + 4, hy);
+      line(ctx, row.x + ctx.measureText(row.label).width + 10, hy, row.x + row.w - 2, hy, 'rgba(186,141,75,0.35)', 1);
       continue;
     }
     const rec = RECIPES[row.id];
     const ok = canCraft(state.inventory, row.id);
     const bh = row.h - 4;
     rrect(ctx, row.x, row.y, row.w, bh, 5, ok ? 'rgba(34,56,46,0.88)' : 'rgba(18,28,36,0.78)', ok ? '#7EC98A' : '#3E4C57', 1.1);
-    drawItemIcon(ctx, rec.item, row.x + 18, row.y + bh * 0.5, tight ? 19 : 22);
-    ctx.font = `${tight ? 11 : 12}px ${UI}`; ctx.fillStyle = ok ? '#FFF5DC' : '#9AAAB5'; ctx.textAlign = 'left';
+    drawItemIcon(ctx, rec.item, row.x + 18, row.y + bh * 0.5, tight ? 20 : 22);
+    ctx.font = `${tight ? 11.5 : 12}px ${UI}`; ctx.fillStyle = ok ? '#FFF5DC' : '#9AAAB5'; ctx.textAlign = 'left';
     ctx.fillText(rec.label, row.x + 38, row.y + (tight ? 9.5 : 11.5));
-    ctx.font = `${tight ? 9 : 10}px ${UI}`; ctx.fillStyle = '#9BB2BD';
-    ctx.fillText(HINTS[row.id] || '', row.x + 38, row.y + (tight ? 20.5 : 23.5));
+    ctx.font = `${tight ? 9.5 : 10}px ${UI}`; ctx.fillStyle = '#9BB2BD';
+    ctx.fillText(HINTS[row.id] || '', row.x + 38, row.y + (tight ? 22 : 24));
 
     const costs = Object.entries(rec.cost);
     const stacked = costs.length >= 3;
-    const ph = stacked ? Math.min(13, Math.floor((bh - 3) / 2)) : tight ? 16 : 19;
-    ctx.font = `${stacked || tight ? 9.5 : 10.5}px ${UI}`;
+    const ph = stacked ? Math.min(13, Math.floor((bh - 3) / 2)) : tight ? 18 : 19;
+    ctx.font = `${stacked ? 9.5 : 10}px ${UI}`;
     const drawPills = (list, py) => {
       let cx = row.x + row.w - 6;
       for (const [m, need] of list.slice().reverse()) {
