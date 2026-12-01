@@ -7,6 +7,7 @@ import { updateKnockback } from '../systems/combat.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
+import { wallOverlaps } from '../systems/walls.js';
 
 const FLEE = { startDistance: 93, releaseDistance: 140, duration: 1.5, returnDelay: 4 };
 
@@ -29,6 +30,7 @@ export function replenishWildlife(state) {
     while (missing > 0 && candidates.length) {
       const [point] = candidates.splice(Math.floor(random() * candidates.length), 1);
       if (state.buildings.some((entry) => overlaps(entry, point.x, point.y, spec.radius)) ||
+          state.walls.some((wall) => wallOverlaps(wall, point.x, point.y, spec.radius)) ||
           animals.some((entry) => Math.hypot(entry.x - point.x, entry.y - point.y) < 65)) continue;
       const angle = random() * Math.PI * 2;
       animals.push({

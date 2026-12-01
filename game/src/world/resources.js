@@ -1,4 +1,4 @@
-import { RESOURCES, STEP, VISUAL_TIMING } from '../config.js';
+import { BUILDINGS, RESOURCES, STEP, VISUAL_TIMING } from '../config.js';
 import { createRng } from '../rng.js';
 import { isWalkable, tileAt, tileCenter } from './terrain.js';
 import { addItem, countItem, takeStack } from '../systems/inventory.js';
@@ -8,7 +8,7 @@ const starterNodes = [
   ['berries', 0, 2], ['reed', -1, 2],
 ];
 
-export function generateResources(world, seed) {
+export function generateResources(world, seed, landmark = null) {
   const random = createRng(seed, 'resources');
   const nodes = starterNodes.map(([kind, dx, dy], index) => node(
     index + 1, kind, world.spawn.x + dx * world.tileSize, world.spawn.y + dy * world.tileSize,
@@ -22,6 +22,7 @@ export function generateResources(world, seed) {
   for (let row = 1; row < world.height - 1; row += 1) {
     for (let column = 1; column < world.width - 1; column += 1) {
       const point = tileCenter(world, column, row);
+      if (landmark && distanceBetween(point, landmark) < BUILDINGS.lighthouse.radius + 9) continue;
       const kind = tileAt(world, point.x, point.y);
       if (kind === 'sand') shore.push(point);
       if (kind === 'grass' && Math.hypot(point.x - world.spawn.x, point.y - world.spawn.y) > 44) inland.push(point);

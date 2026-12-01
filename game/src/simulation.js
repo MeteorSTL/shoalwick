@@ -1,4 +1,4 @@
-import { DEFAULT_SEED, SURVIVOR, WAVE } from './config.js';
+import { DEFAULT_SEED, FEATURES, SURVIVOR, WAVE } from './config.js';
 import { normalizeSeed } from './rng.js';
 import { generateTerrain } from './world/terrain.js';
 import { dropInventoryStack, gatherResource, generateResources, regrowResources } from './world/resources.js';
@@ -17,18 +17,21 @@ import { captureAnimal, updatePens } from './systems/pen.js';
 import { toggleAutoFuel, transferChest } from './systems/storage.js';
 import { triggerStakeBeds } from './systems/stakeBed.js';
 import { throwSpear, updateProjectiles } from './systems/projectiles.js';
+import { addLighthouse, lighthouseSite, repairLighthouse } from './systems/lighthouse.js';
 
 export function createState(seed = DEFAULT_SEED) {
   seed = normalizeSeed(seed);
   const world = generateTerrain(seed);
-  const resources = generateResources(world, seed);
+  const site = FEATURES.lighthouse ? lighthouseSite(world, seed) : null;
+  const resources = generateResources(world, seed, site);
   const state = {
     seed, status: 'playing', deathCause: null, nextId: resources.length + 1,
     time: createTime(), fog: createFog(), weather: createWeather(), world, resources,
     player: createPlayer(world.spawn), inventory: createInventory(),
-    buildings: [], creatures: [], animals: [], baits: [], lights: [], projectiles: [], events: [],
+    buildings: [], walls: [], creatures: [], animals: [], baits: [], lights: [], projectiles: [], events: [],
   };
   replenishWildlife(state);
+  addLighthouse(state, site);
   return state;
 }
 
@@ -82,6 +85,7 @@ function applyAction(state, action) {
     case 'drop': return dropInventoryStack(state, action.slot);
     case 'transfer': return transferChest(state, action);
     case 'toggleAutoFuel': return toggleAutoFuel(state, action.id);
+    case 'repairLighthouse': return repairLighthouse(state);
     case 'craft': return craft(state, action.recipe);
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
     case 'eat': return eat(state);

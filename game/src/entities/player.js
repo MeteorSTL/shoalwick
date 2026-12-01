@@ -1,6 +1,7 @@
 import { BUILDINGS, DASH, STEP, SURVIVOR, WARMTH } from '../config.js';
 import { overlaps } from '../systems/building.js';
 import { isWalkable } from '../world/terrain.js';
+import { wallOverlaps } from '../systems/walls.js';
 
 export function createPlayer({ x, y }) {
   return {
@@ -83,7 +84,8 @@ function canMoveTo(state, body, x, y) {
   return isWalkable(state.world, x, y, body.radius) &&
     !state.buildings.some((building) => {
       const spec = BUILDINGS[building.kind];
-      if (spec.passable || (spec.shelterRadius && body === state.player)) return false;
+      if (spec.passable || (body === state.player && (spec.shelterRadius || spec.playerPassable))) return false;
       return overlaps(building, x, y, body.radius);
-    });
+    }) &&
+    !state.walls.some((wall) => wallOverlaps(wall, x, y, body.radius));
 }

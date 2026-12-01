@@ -154,3 +154,15 @@ Strike reach in world pixels before accounting for the target's collision radius
 Unarmed reach is 45 px. The strike consumes the same cooldown even when it misses.
 
 `RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike`, `throw` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.
+
+## Wave G
+
+| Feature | Simulation contract |
+| --- | --- |
+| Linked palisades | Building a palisade or gate joins clear neighboring posts within `WALL.linkReach` (72 px). `state.walls[]` contains `{id,kind:'wall',aId,bId,x1,y1,x2,y2,x,y,radius,health,maxHealth,hitTimer}`. The coordinates `x1/y1` and `x2/y2` are the actual segment ends, `x/y` is the midpoint, and `radius` is its half-width. Animals and the keeper collide with the wall along its full span. Creatures can siege it, with `slam.kind === 'wall'` at the point of impact and the usual `break` when it falls. Removing either endpoint removes its attached walls. |
+| Palisade gate | Craft recipe `gate` creates `gateKit` from 3 Driftwood and 1 Reed. Place it like other builds. Adjacent walls stop at its jamb, and it can replace a span between two existing posts. The keeper can walk or dash through. Monsters and wildlife collide with the gate, and monster attacks can break it. Use wall endpoints and their post IDs for the gate's alignment. |
+| Lighthouse | One landmark in `state.buildings` has `kind:'lighthouse'`, `repair:{mistglass,stone,wood}` (quantities invested), `repaired`, and `active`. `nearbyLighthouse(state)` from `systems/lighthouse.js` finds the unfinished tower within normal reach. F can send `{type:'repairLighthouse'}` when that helper returns a tower. Each press contributes up to the outstanding amount for the current stage in order: 2 Mistglass, 4 Stone, 6 Driftwood. It consumes hotbar materials regardless of selection. `lighthouseRepair {id,x,y,item,count,repaired}` reports actual contributions. Failure reasons are `noLighthouseInReach` and `lighthouseNeedsMaterial`. |
+| Lighthouse light | `active` is true once repaired during dusk and night. `state.lights` then includes a light of kind `lighthouse` with radius `LIGHTHOUSE.radius` (190 px). Creatures within it have `slowedFor` refreshed and use the same speed multiplier as the stake bed. The beam is visual, while the slow covers the full circular area. |
+| Larger pen | `BUILDINGS.pen.radius` is 52 px and its capacity is four. Stored livestock and produce use the existing `animals` and `products.egg` / `products.meat` fields. |
+
+`FEATURES` in `config.js` lets a build disable linked walls and gates, the lighthouse, or the expanded pen independently.

@@ -1,8 +1,9 @@
-import { BUILDINGS, ITEMS, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../config.js';
+import { BUILDINGS, FEATURES, ITEMS, LIGHTHOUSE, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../config.js';
 import { countItem, createInventory, exchangeItems, removeItem, selectedItem } from './inventory.js';
 import { isWalkable } from '../world/terrain.js';
 import { gatherPenProduct } from './pen.js';
 import { attachChest, chestHutAt, nearbyStorageHut, spillStorage, storageOwner } from './storage.js';
+import { addWallLinks, wallOverlaps } from './walls.js';
 
 export function canPlaceBuilding(state, item, x, y) {
   return placementFailure(state, item, x, y) === null;
@@ -10,14 +11,20 @@ export function canPlaceBuilding(state, item, x, y) {
 
 function placementFailure(state, item, x, y) {
   const building = Object.hasOwn(ITEMS, item) && ITEMS[item].building;
-  if (!building || countItem(state.inventory, item) === 0) return 'needKit';
+  if (!building || (building === 'gate' && !FEATURES.connectedWalls) || countItem(state.inventory, item) === 0) return 'needKit';
   if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
   if (Math.hypot(x - state.player.x, y - state.player.y) > SURVIVOR.reach) return 'outOfReach';
   if (building === 'chest' && !chestHutAt(state, x, y)) return 'needNearbyHut';
   const { radius } = BUILDINGS[building];
   if (!isWalkable(state.world, x, y, radius)) return 'needsLand';
   if (overlaps(state.player, x, y, radius) ||
-      state.buildings.some((entry) => overlaps(entry, x, y, radius)) ||
+      state.buildings.some((entry) => {
+        const gateBesidePost = (building === 'gate' && entry.kind === 'palisade') ||
+          (building === 'palisade' && entry.kind === 'gate');
+        const clearance = gateBesidePost ? BUILDINGS.palisade.radius + SURVIVOR.radius + 2 : entry.radius + radius;
+        return Math.hypot(entry.x - x, entry.y - y) < clearance;
+      }) ||
+      (building !== 'gate' && state.walls.some((wall) => wallOverlaps(wall, x, y, radius))) ||
       state.creatures.some((entry) => overlaps(entry, x, y, radius)) ||
       state.animals.some((entry) => overlaps(entry, x, y, radius)) ||
       state.resources.some((entry) => Math.hypot(entry.x - x, entry.y - y) < radius + 9)) return 'siteOccupied';
@@ -47,6 +54,7 @@ export function placeBuilding(state, item, x, y) {
     building.products = { egg: 0, meat: 0 };
   }
   state.buildings.push(building);
+  addWallLinks(state, building);
   state.events.push({ type: 'build', kind, x, y });
   return null;
 }
@@ -114,13 +122,20 @@ export function burnFuel(state) {
     if (building.hitTimer > 0) building.hitTimer = Math.max(0, building.hitTimer - STEP);
     if (building.cookingTimer > 0) building.cookingTimer = Math.max(0, building.cookingTimer - STEP);
   }
+  for (const wall of state.walls) wall.hitTimer = Math.max(0, wall.hitTimer - STEP);
   state.player.torchFuel = Math.max(0, state.player.torchFuel - STEP * burnRate);
 }
 
 export function updateLights(state) {
   state.lights.length = 0;
-  for (const { id, kind, x, y, fuel } of state.buildings) {
-    if (fuel > 0) state.lights.push({ id, kind, x, y, radius: BUILDINGS[kind].light });
+  for (const building of state.buildings) {
+    const { id, kind, x, y, fuel } = building;
+    if (kind === 'lighthouse') {
+      building.active = building.repaired && (state.time.phase === 'dusk' || state.time.phase === 'night');
+      if (building.active) state.lights.push({ id, kind, x, y, radius: LIGHTHOUSE.radius });
+    } else if (fuel > 0) {
+      state.lights.push({ id, kind, x, y, radius: BUILDINGS[kind].light });
+    }
   }
   if (state.player.torchFuel > 0) {
     const { x, y } = state.player;
@@ -131,14 +146,19 @@ export function updateLights(state) {
 export function damageBuilding(state, building, amount) {
   building.health = Math.max(0, building.health - amount);
   building.hitTimer = VISUAL_TIMING.hit;
-  if (building.health > 0 || !state.buildings.includes(building)) return;
+  const list = building.kind === 'wall' ? state.walls : state.buildings;
+  const index = list.indexOf(building);
+  if (building.health > 0 || index < 0) return;
   if (building.kind === 'hut') {
     for (const chest of state.buildings.filter((entry) => entry.hutId === building.id)) {
       damageBuilding(state, chest, chest.health);
     }
   }
   spillStorage(state, building);
-  state.buildings.splice(state.buildings.indexOf(building), 1);
+  list.splice(list.indexOf(building), 1);
+  if (building.kind === 'gate' || building.kind === 'palisade') {
+    state.walls = state.walls.filter(({ aId, bId }) => aId !== building.id && bId !== building.id);
+  }
   if (state.player.shelterId === building.id) state.player.shelterId = null;
   state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
 }

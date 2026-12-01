@@ -8,6 +8,7 @@ import { updateKnockback } from '../systems/combat.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
+import { nearestWallPoint, wallOverlaps } from '../systems/walls.js';
 
 export function waveForDay(day) {
   const cycle = Math.floor((day - 1) / 5) + 1;
@@ -65,7 +66,8 @@ export function spawnNightCreatures(state) {
 
 function spawnSiteClear(state, { x, y }, radius) {
   return isWalkable(state.world, x, y, radius) &&
-    !state.buildings.some((entry) => overlaps(entry, x, y, radius));
+    !state.buildings.some((entry) => overlaps(entry, x, y, radius)) &&
+    !state.walls.some((wall) => wallOverlaps(wall, x, y, radius));
 }
 
 export function disperseCreatures(state) {
@@ -77,6 +79,7 @@ export function disperseCreatures(state) {
 
 export function updateCreatures(state) {
   const playerLit = isLit(state, state.player);
+  const lighthouse = state.lights.find(({ kind }) => kind === 'lighthouse');
   for (const creature of state.creatures) {
     if (state.status !== 'playing') return;
     const { x, y } = creature;
@@ -84,6 +87,9 @@ export function updateCreatures(state) {
     creature.hitTimer = Math.max(0, (creature.hitTimer ?? 0) - STEP);
     creature.hissCooldown = Math.max(0, (creature.hissCooldown ?? 0) - STEP);
     creature.slowedFor = Math.max(0, (creature.slowedFor ?? 0) - STEP);
+    if (lighthouse && Math.hypot(x - lighthouse.x, y - lighthouse.y) < lighthouse.radius) {
+      creature.slowedFor = Math.max(creature.slowedFor, STEP * 2);
+    }
     if (updateSnared(state, creature)) {
       resetSlam(creature);
       creature.knockbackTimer = 0;
@@ -180,7 +186,8 @@ function resetSlam(creature) {
 }
 
 function windUpSlam(state, creature, blocker, tuning) {
-  creature.angle = Math.atan2(blocker.y - creature.y, blocker.x - creature.x);
+  const { x, y } = blocker.kind === 'wall' ? nearestWallPoint(blocker, creature.x, creature.y) : blocker;
+  creature.angle = Math.atan2(y - creature.y, x - creature.x);
   creature.aiState = 'siege';
   if (creature.attackCooldown > 0) return;
   if (creature.slamTargetId !== blocker.id) {
@@ -191,7 +198,7 @@ function windUpSlam(state, creature, blocker, tuning) {
   creature.tellTimer = Math.max(0, creature.tellTimer - STEP);
   if (creature.tellTimer > 0) return;
 
-  const { id, kind, x, y } = blocker;
+  const { id, kind } = blocker;
   const amount = Math.min(blocker.health, Math.max(1, Math.round((creature.damage ?? tuning.damage) * tuning.siegeScale)));
   state.events.push({ type: 'slam', id, kind, x, y, amount, sourceId: creature.id, sourceKind: creature.kind });
   damageBuilding(state, blocker, amount);
@@ -210,7 +217,8 @@ function steerCreature(state, creature, dx, dy, tuning, mode) {
   const nextX = creature.x + nx * 6;
   const nextY = creature.y + ny * 6;
   const blocker = state.buildings.find((entry) =>
-    !BUILDINGS[entry.kind].passable && overlaps(entry, nextX, nextY, creature.radius));
+    !BUILDINGS[entry.kind].passable && overlaps(entry, nextX, nextY, creature.radius)) ??
+    state.walls.find((wall) => wallOverlaps(wall, nextX, nextY, creature.radius));
   if (blocker) {
     windUpSlam(state, creature, blocker, tuning);
     return;

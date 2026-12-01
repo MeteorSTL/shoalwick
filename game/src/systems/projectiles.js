@@ -4,6 +4,7 @@ import { dropItem } from '../world/resources.js';
 import { overlaps } from './building.js';
 import { damageCreature } from './combat.js';
 import { removeItem, selectedItem } from './inventory.js';
+import { wallOverlaps } from './walls.js';
 
 export function throwSpear(state, x, y) {
   const { player, inventory } = state;
@@ -21,12 +22,12 @@ export function throwSpear(state, x, y) {
   const dirX = Math.cos(angle);
   const dirY = Math.sin(angle);
   const reach = Math.min(COMBAT.throw.reach, Math.hypot(dx, dy));
-  const hut = state.buildings.find((building) => building.kind === 'hut' &&
+  const cover = state.buildings.find((building) => (building.kind === 'hut' || building.kind === 'gate') &&
     overlaps(building, player.x, player.y, COMBAT.throw.radius));
   player.facingX = dirX;
   player.facingY = dirY;
   player.attackCooldown = COMBAT.cooldown;
-  state.projectiles.push({ id, item, x: player.x, y: player.y, angle, dirX, dirY, remaining: reach, hutId: hut?.id });
+  state.projectiles.push({ id, item, x: player.x, y: player.y, angle, dirX, dirY, remaining: reach, coverId: cover?.id });
   state.events.push({ type: 'throw', id, item, x: player.x, y: player.y, angle, reach });
   return null;
 }
@@ -53,7 +54,7 @@ function firstImpact(state, shot, limit) {
   let impact = null;
   let nearest = limit;
   for (const wall of state.buildings) {
-    if (wall.id === shot.hutId || BUILDINGS[wall.kind].passable) continue;
+    if (wall.id === shot.coverId || BUILDINGS[wall.kind].passable) continue;
     const entry = circleEntry(shot, wall);
     if (entry > nearest) continue;
     nearest = entry;
@@ -64,6 +65,17 @@ function firstImpact(state, shot, limit) {
     if (entry > nearest || (impact && entry === nearest)) continue;
     nearest = entry;
     impact = { distance: entry, target };
+  }
+  if (state.walls.length) {
+    const parts = Math.max(1, Math.ceil(nearest));
+    for (let index = 0; index <= parts; index += 1) {
+      const at = nearest * index / parts;
+      const x = shot.x + shot.dirX * at;
+      const y = shot.y + shot.dirY * at;
+      if (state.walls.some((wall) => wallOverlaps(wall, x, y, COMBAT.throw.radius))) {
+        return { distance: Math.max(0, nearest * (index - 1) / parts), target: null };
+      }
+    }
   }
   return impact;
 }

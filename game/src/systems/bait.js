@@ -2,6 +2,7 @@ import { BAIT } from '../config.js';
 import { isWalkable } from '../world/terrain.js';
 import { overlaps } from './building.js';
 import { removeItem } from './inventory.js';
+import { wallOverlaps } from './walls.js';
 
 export function placeBait(state, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
@@ -11,6 +12,7 @@ export function placeBait(state, x, y) {
   if (Math.hypot(x - state.player.x, y - state.player.y) > BAIT.reach) return 'outOfReach';
   if (!isWalkable(state.world, x, y, 4)) return 'needsLand';
   if (state.buildings.some((entry) => entry !== trap && overlaps(entry, x, y, 4))) return 'siteOccupied';
+  if (state.walls.some((wall) => wallOverlaps(wall, x, y, 4))) return 'siteOccupied';
   if (!removeItem(state.inventory, 'lure')) return 'needLure';
 
   const id = state.nextId++;

@@ -2,13 +2,14 @@
 // controls.js (HUD hit-testing, screen-to-world, build ghost) into the simulation, exactly as
 // main.js wires them. No browser needed: `node tools/playtest.mjs` exits 1 on the first failure.
 
-import { STEP } from '../game/src/config.js';
+import { BUILDINGS, CREATURES, FEATURES, LIGHTHOUSE, PHASES, STEP } from '../game/src/config.js';
 import { createState, stepSimulation } from '../game/src/simulation.js';
 import { collectActions, createControls, noteChestEvents, openChest } from '../game/src/controls.js';
 import { createCamera, snapCamera, worldToScreen } from '../game/src/render/camera.js';
 import { addItem, countItem } from '../game/src/systems/inventory.js';
 import { getHudLayout } from '../game/src/render/hud.js';
 import { chestLayout } from '../game/src/ui/chestPanel.js';
+import { moveBody } from '../game/src/entities/player.js';
 
 const VIEW = { width: 1280, height: 720 };
 const state = createState(42);
@@ -215,6 +216,135 @@ for (const kind of ['shorefowl', 'boar']) {
     facingAway = nextFacingAway;
   }
   check(`${kind} flees without oscillating before returning home`, reversals.length === 1 && reversals[0] >= 4);
+}
+
+function buildFixture(run, item, x, y) {
+  addItem(run.inventory, item);
+  return stepSimulation(run, { actions: [{ type: 'build', item, x, y }] })
+    .some((event) => event.type === 'build');
+}
+
+if (FEATURES.connectedWalls) {
+  const run = createState(42);
+  const { player } = run;
+  const { x, y } = player;
+  run.resources = [];
+  const boar = run.animals.find((animal) => animal.kind === 'boar');
+  run.animals = [];
+  player.y = y - 55;
+  const built = buildFixture(run, 'palisadeKit', x - 35, y) && buildFixture(run, 'palisadeKit', x + 35, y);
+  check('nearby palisades link into a single wall', built && run.walls.length === 1);
+  addItem(run.inventory, 'spear');
+  const weapon = run.inventory.slots.findIndex((entry) => entry?.item === 'spear');
+  stepSimulation(run, { actions: [{ type: 'select', slot: weapon }, { type: 'throw', x, y: y + 55 }] });
+  for (let tick = 0; tick < 16 && run.projectiles.length; tick += 1) stepSimulation(run);
+  const stopped = run.resources.find((entry) => entry.thrown);
+  check('a thrown spear lands on the near side of a linked wall', stopped && stopped.y < y && stopped.y > y - 12);
+  moveBody(run, player, 0, 110);
+  Object.assign(boar, { x, y: y - 55 });
+  moveBody(run, boar, 0, 110);
+  check('the entire wall span blocks the keeper and wildlife', player.y < y && boar.y < y);
+
+  const lurker = { ...CREATURES.lurker, id: run.nextId++, kind: 'lurker', x, y: y + 28, attackCooldown: 0, angle: 0 };
+  run.creatures.push(lurker);
+  let hitWall = false;
+  for (let tick = 0; tick < 420 && run.walls.length; tick += 1) {
+    hitWall ||= run.events.some((event) => event.type === 'slam' && event.kind === 'wall');
+    stepSimulation(run);
+  }
+  check('a lurker sieges and eventually breaks a linked wall', hitWall && run.walls.length === 0);
+
+  run.creatures = [];
+  if (stopped) stepSimulation(run, { actions: [{ type: 'interact', x: stopped.x, y: stopped.y }] });
+  addItem(run.inventory, 'wood', 3);
+  addItem(run.inventory, 'reed');
+  const crafted = stepSimulation(run, { actions: [{ type: 'craft', recipe: 'gate' }] })
+    .some((event) => event.type === 'craft' && event.item === 'gateKit');
+  player.y = y - 55;
+  const placed = stepSimulation(run, { actions: [{ type: 'build', item: 'gateKit', x, y }] })
+    .some((event) => event.type === 'build' && event.kind === 'gate');
+  check('a gate crafts and joins the posts on both sides', crafted && placed && run.walls.length === 2);
+  moveBody(run, player, 0, 110);
+  Object.assign(boar, { x, y: y - 55 });
+  moveBody(run, boar, 0, 110);
+  check('the keeper can pass the gate while wildlife cannot', player.y > y && boar.y < y);
+  Object.assign(lurker, { x, y: y - 40, attackCooldown: 0 });
+  run.creatures.push(lurker);
+  let hitGate = false;
+  for (let tick = 0; tick < 620 && run.buildings.some(({ kind }) => kind === 'gate'); tick += 1) {
+    hitGate ||= run.events.some((event) => event.type === 'slam' && event.kind === 'gate');
+    stepSimulation(run);
+  }
+  check('a blocked lurker breaks the gate and its connected wall ends', hitGate && run.walls.length === 0 &&
+    !run.buildings.some(({ kind }) => kind === 'gate'));
+
+  const retrofit = createState(42);
+  retrofit.resources = [];
+  retrofit.animals = [];
+  retrofit.player.y = y - 55;
+  buildFixture(retrofit, 'palisadeKit', x - 35, y);
+  buildFixture(retrofit, 'palisadeKit', x + 35, y);
+  const oldWall = retrofit.walls[0]?.id;
+  check('a gate can replace an intact wall without leaving a hidden blocker', oldWall !== undefined &&
+    buildFixture(retrofit, 'gateKit', x, y) && retrofit.walls.length === 2 &&
+    retrofit.walls.every(({ id }) => id !== oldWall) && moveBody(retrofit, retrofit.player, 0, 110) && retrofit.player.y > y);
+}
+
+if (FEATURES.lighthouse) {
+  const run = createState(42);
+  const tower = run.buildings.find(({ kind }) => kind === 'lighthouse');
+  const repair = () => stepSimulation(run, { actions: [{ type: 'repairLighthouse' }] });
+  check('the lighthouse starts ruined and rejects repair from the camp',
+    tower && !tower.repaired && repair().some((event) => event.reason === 'noLighthouseInReach'));
+  if (tower) {
+    Object.assign(run.player, { x: tower.x + 32, y: tower.y });
+    addItem(run.inventory, 'mistglass');
+    addItem(run.inventory, 'stone', 4);
+    addItem(run.inventory, 'wood', 6);
+    repair();
+    const needsMore = repair().some((event) => event.reason === 'lighthouseNeedsMaterial');
+    check('lighthouse repair accepts partial Mistglass and waits for the rest', needsMore &&
+      tower.repair.mistglass === 1 && countItem(run.inventory, 'stone') === 4);
+    addItem(run.inventory, 'mistglass');
+    const stages = Array.from({ length: 3 }, () => repair().find(({ type }) => type === 'lighthouseRepair')?.item);
+    check('the completed lighthouse uses the three materials in order and remains off by day',
+      stages.join() === 'mistglass,stone,wood' && tower.repaired && !tower.active && !run.lights.length);
+    run.time.tick = Math.round(PHASES[0].seconds / STEP) - 1;
+    run.time.waveDay = 1;
+    const { radius, speed } = CREATURES.lurker;
+    const lurker = { id: run.nextId++, kind: 'lurker', x: tower.x + 90, y: tower.y, radius, attackCooldown: 0 };
+    run.creatures.push(lurker);
+    stepSimulation(run);
+    check('at dusk the lighthouse lights 190 px and slows creatures inside', tower.active &&
+      run.lights.some((entry) => entry.kind === 'lighthouse' && entry.radius === LIGHTHOUSE.radius) &&
+      lurker.slowedFor > 0 && Math.hypot(lurker.vx, lurker.vy) <= speed * BUILDINGS.stakeBed.speedFactor + 0.001);
+    run.time.tick = Math.round(PHASES.slice(0, 3).reduce((seconds, phase) => seconds + phase.seconds, 0) / STEP) - 1;
+    stepSimulation(run);
+    check('the lighthouse extinguishes at dawn', !tower.active && !run.lights.some(({ kind }) => kind === 'lighthouse'));
+  }
+}
+
+if (FEATURES.expandedPen) {
+  const run = createState(42);
+  const { x, y } = run.player;
+  const flock = run.animals.filter(({ kind }) => kind === 'shorefowl');
+  const extra = run.animals.find(({ kind }) => kind === 'boar');
+  run.resources = [];
+  run.animals = [];
+  const built = buildFixture(run, 'penKit', x + 65, y);
+  const pen = run.buildings.find(({ kind }) => kind === 'pen');
+  if (built) {
+    run.animals = [...flock, extra];
+    for (const animal of run.animals) Object.assign(animal, { x: x + 38, y, snaredFor: 4 });
+    const events = stepSimulation(run, { actions: run.animals.map(({ id }) => ({ type: 'capture', targetId: id })) });
+    check('the enlarged pen houses four and rejects a fifth', pen.radius === 52 && pen.animals.length === 4 &&
+      events.some((event) => event.type === 'actionFailed') && run.animals.length === 1);
+    run.time.tick = Math.ceil(pen.animals[0].nextProduceAt / STEP);
+    stepSimulation(run);
+    check('the enlarged pen still produces eggs', pen.products.egg === 4);
+  } else {
+    check('the enlarged pen can be built at a clear site', false);
+  }
 }
 
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');

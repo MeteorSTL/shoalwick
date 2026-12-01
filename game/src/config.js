@@ -2,6 +2,7 @@
 export const STEP = 1 / 60;
 
 export const DEFAULT_SEED = 0x19f067a2;
+export const FEATURES = { connectedWalls: true, lighthouse: true, expandedPen: true };
 export const ISLAND = { width: 48, height: 36, tileSize: 32 };
 export const SURVIVOR = {
   radius: 10,
@@ -55,6 +56,7 @@ export const ITEMS = {
   spear: { label: 'Spear', stack: 3 },
   glassSpear: { label: 'Glass Spear', stack: 3 },
   palisadeKit: { label: 'Palisade Kit', stack: 6, building: 'palisade' },
+  gateKit: { label: 'Palisade Gate Kit', stack: 4, building: 'gate' },
   lanternKit: { label: 'Lantern Kit', stack: 4, building: 'lantern' },
   dryingRackKit: { label: 'Drying Rack Kit', stack: 4, building: 'dryingRack' },
   hutKit: { label: 'Driftwood Hut Kit', stack: 2, building: 'hut' },
@@ -75,6 +77,9 @@ export const RECIPES = {
   spear: { label: 'Spear', group: 'supplies', cost: { wood: 2, stone: 1 }, item: 'spear' },
   glassSpear: { label: 'Glass Spear', group: 'supplies', cost: { wood: 2, mistglass: 2 }, item: 'glassSpear' },
   palisade: { label: 'Palisade', group: 'defense', cost: { wood: 2 }, item: 'palisadeKit' },
+  ...(FEATURES.connectedWalls ? {
+    gate: { label: 'Palisade Gate', group: 'defense', cost: { wood: 3, reed: 1 }, item: 'gateKit' },
+  } : {}),
   lantern: { label: 'Lantern Post', group: 'shelter', cost: { stone: 2, mistglass: 1 }, item: 'lanternKit' },
   dryingRack: { label: 'Drying Rack', group: 'supplies', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
   hut: { label: 'Driftwood Hut', group: 'shelter', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
@@ -98,14 +103,20 @@ export const RESOURCES = {
 export const BUILDINGS = {
   campfire: { radius: 17, health: 85, light: 101, fuel: 36, maxFuel: 110, woodFuel: 34 },
   palisade: { radius: 17, health: 110 },
+  gate: { radius: 21, health: 110, playerPassable: true },
+  lighthouse: { radius: 14, health: 160, passable: true },
   lantern: { radius: 14, health: 100, light: 132, fuel: 100, maxFuel: 195, woodFuel: 65 },
   dryingRack: { radius: 19, health: 70 },
   hut: { radius: 33, health: 170, shelterRadius: 32, storageRadius: 110, slots: 8 },
   snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
   chest: { radius: 16, health: 100, slots: 4, attachmentReach: 86 },
-  pen: { radius: 34, health: 125, passable: true, capacity: 3, productLimit: 6, captureReach: 128 },
+  pen: { radius: FEATURES.expandedPen ? 52 : 34, health: 125, passable: true,
+    capacity: FEATURES.expandedPen ? 4 : 3, productLimit: 6, captureReach: 128 },
   stakeBed: { radius: 15, health: 6, passable: true, damage: 24, cooldown: 1.4, slowSeconds: 2.2, speedFactor: 0.55 },
 };
+
+export const WALL = { linkReach: 72, radius: 5, health: 85 };
+export const LIGHTHOUSE = { cost: { mistglass: 2, stone: 4, wood: 6 }, radius: 190 };
 
 export const WILDLIFE = {
   shorefowl: { count: 4, radius: 8, health: 24, pace: 24, flee: 97, habitat: 'sand', drop: { meat: 1 }, product: 'egg', interval: 24 },
