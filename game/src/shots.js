@@ -382,7 +382,60 @@ function bossScene(seed, view) {
   return d;
 }
 
-const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene, ranch: ranchScene, boss: bossScene };
+/**
+ * Finale: the fifth night fought to its end. The keeper meets the Wickeater with a glass spear,
+ * throwing while it closes and dashing in to pierce whenever the dash is ready; the frame lands a
+ * moment after the killing blow, while the boss is still coming apart into embers.
+ */
+function finaleScene(seed, view) {
+  const d = settle(createDirector(seedWithWeather(seed, 5, 'rain'), view));
+  const { state } = d;
+  waitUntil(d, at(5, 'dusk', 0.2));
+  craftAndPlace(d, 'hut', -24, -74);
+  stock(state, 'mistglass', 6);
+  stock(state, 'wood', 8);
+  for (let made = 0; made < 3; made += 1) step(d, { actions: [{ type: 'craft', recipe: 'glassSpear' }] });
+  stock(state, 'cookedFish', 4);
+  select(d, 'glassSpear');
+  waitUntil(d, (s) => s.creatures.some((creature) => creature.kind === 'wickeater'));
+  d.recording = true;
+  snapCamera(d.camera, state, view.width, view.height);
+  const boss = () => state.creatures.find((creature) => creature.kind === 'wickeater');
+  let killed = false;
+  for (let tick = 0; tick < 60 * 90 && !killed && state.status === 'playing'; tick += 1) {
+    const target = boss();
+    if (!target) break;
+    const dx = target.x - state.player.x;
+    const dy = target.y - state.player.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const toward = { moveX: dx / distance, moveY: dy / distance };
+    const { player } = state;
+    const actions = [];
+    if (player.health < 55) actions.push(...keepAlive(d), { type: 'select', slot: slotOf(state, 'cookedFish') }, { type: 'eat' });
+    if (slotOf(state, 'glassSpear') >= 0 && state.inventory.selected !== slotOf(state, 'glassSpear')) actions.push({ type: 'select', slot: slotOf(state, 'glassSpear') });
+    let input = { actions };
+    if (player.dashCooldown <= 0 && distance < 120 && player.attackCooldown <= 0.1) {
+      input = { ...toward, actions: [...actions, { type: 'dash' }] };
+    } else if ((player.dashTimer > 0 || player.pierceWindow > 0) && player.attackCooldown <= 0) {
+      input = { actions: [...actions, { type: 'strike', x: target.x, y: target.y }] };
+    } else if (player.attackCooldown <= 0 && distance < 70) {
+      input = { actions: [...actions, { type: 'strike', x: target.x, y: target.y }] };
+    } else if (distance > 130) {
+      input = { ...toward, actions };
+    }
+    const events = step(d, input);
+    killed = events.some((event) => event.type === 'kill' && event.kind === 'wickeater');
+  }
+  // Hold a moment after the blow so the dissolve and the pierce flash share the frame.
+  record(d, 3);
+  const dx = (d.state.creatures.find((creature) => creature.kind === 'wickeater')?.x ?? state.player.x) - state.player.x;
+  snapCamera(d.camera, state, view.width, view.height, dx * 0.3, 0);
+  d.framed = true;
+  d.recording = false;
+  return d;
+}
+
+const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene, ranch: ranchScene, boss: bossScene, finale: finaleScene };
 
 /** Plays scene `name` with `seed` and draws its last frame onto `ctx` at the logical `view` size. */
 export function renderShot(ctx, view, name, seed) {
