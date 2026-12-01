@@ -81,11 +81,15 @@ export function createTerrainCache(world, seed = 1) {
 
   for (const [c, r, cx, cy] of land) {
     const k = tileAt(world, c, r); const r1 = hash2d(c, r, seed + 11); const r2 = hash2d(c, r, seed + 12);
-    if (k === 'sand' && r1 > 0.48) circ(ctx, cx + (r1 - 0.5) * 18, cy + (r2 - 0.5) * 18, 1.4 + r2 * 1.5, r2 > 0.5 ? 'rgba(116,100,76,0.42)' : 'rgba(230,218,190,0.45)');
-    else if (k === 'grass' && r1 > 0.58) {
+    if (k === 'sand' && r1 > 0.44) {
+      circ(ctx, cx + (r1 - 0.5) * 18, cy + (r2 - 0.5) * 18, 1.4 + r2 * 1.5, r2 > 0.5 ? 'rgba(116,100,76,0.42)' : 'rgba(230,218,190,0.45)');
+      if (r1 > 0.86) circ(ctx, cx + (r2 - 0.5) * 14, cy + (r1 - 0.5) * 14, 2.3, 'rgba(72,102,82,0.34)');
+    } else if (k === 'grass' && r1 > 0.48) {
       const gx = cx + (r1 - 0.5) * 18; const gy = cy + (r2 - 0.5) * 18;
-      ctx.strokeStyle = r2 > 0.5 ? 'rgba(122,152,104,0.52)' : 'rgba(44,68,48,0.42)'; ctx.lineWidth = 1.3;
+      ctx.strokeStyle = r2 > 0.5 ? 'rgba(128,160,108,0.55)' : 'rgba(44,68,48,0.45)'; ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(gx - 3, gy + 2); ctx.lineTo(gx - 4.5, gy - 3); ctx.moveTo(gx, gy + 2); ctx.lineTo(gx + 0.8, gy - 4.5); ctx.moveTo(gx + 3, gy + 2); ctx.lineTo(gx + 5, gy - 2); ctx.stroke();
+      // Tiny coastal sea-thrift wildflower flecks for painterly island texture
+      if (r1 > 0.88) circ(ctx, gx + 2, gy - 3, 1.5, r2 > 0.5 ? 'rgba(240,224,168,0.68)' : 'rgba(232,240,234,0.62)');
     }
   }
 

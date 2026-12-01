@@ -128,7 +128,10 @@ export function drawResources(ctx, state) {
 
 function drawCampfire(ctx, b, t) {
   const fr = b.maxFuel > 0 ? Math.max(0, Math.min(1, b.fuel / b.maxFuel)) : 0;
-  ctx.save(); ctx.translate(b.x, b.y); circ(ctx, 0, 1, 17, 'rgba(14,12,10,0.48)');
+  ctx.save(); ctx.translate(b.x, b.y);
+  // Lived-in trodden hearth clearing around campfire
+  glow(ctx, 0, 2, 36, 'rgba(98,80,54,0.38)', 'rgba(84,70,48,0.16)', 'rgba(84,70,48,0)');
+  circ(ctx, 0, 1, 17, 'rgba(14,12,10,0.48)');
   for (let i = 0; i < 7; i += 1) {
     const a = (i / 7) * Math.PI * 2;
     ell(ctx, Math.cos(a) * 13.5, Math.sin(a) * 12, 4.4, 3.6, a, i % 2 ? '#535E69' : '#677380', '#21272E', 1.2);
@@ -136,9 +139,16 @@ function drawCampfire(ctx, b, t) {
   ctx.lineCap = 'round'; line(ctx, -8, -5, 8, 5, '#593A22', 4); line(ctx, 8, -5, -8, 5, '#593A22', 4);
   if (fr > 0) {
     const sc = (0.55 + fr * 0.55) * (1 + Math.sin(t * 14 + b.id) * 0.12 + Math.cos(t * 23 + b.id) * 0.08);
-    glow(ctx, 0, -1, 18 * sc, 'rgba(255,224,130,0.95)', 'rgba(255,138,36,0.65)', 'rgba(200,64,18,0)');
-    ctx.fillStyle = '#F27B22'; ctx.beginPath(); ctx.moveTo(-7 * sc, 2); ctx.quadraticCurveTo(-8 * sc, -8 * sc, Math.sin(t * 11) * 2.5, -16 * sc); ctx.quadraticCurveTo(8 * sc, -8 * sc, 7 * sc, 2); ctx.fill();
-    ctx.fillStyle = '#FFE484'; ctx.beginPath(); ctx.moveTo(-4 * sc, 2); ctx.quadraticCurveTo(-4 * sc, -5 * sc, -Math.sin(t * 15) * 1.5, -10 * sc); ctx.quadraticCurveTo(4 * sc, -5 * sc, 4 * sc, 2); ctx.fill();
+    glow(ctx, 0, -1, 22 * sc, 'rgba(255,228,136,0.95)', 'rgba(255,134,32,0.68)', 'rgba(200,64,18,0)');
+    ctx.fillStyle = '#F27B22'; ctx.beginPath(); ctx.moveTo(-7 * sc, 2); ctx.quadraticCurveTo(-8 * sc, -8 * sc, Math.sin(t * 11) * 2.5, -17 * sc); ctx.quadraticCurveTo(8 * sc, -8 * sc, 7 * sc, 2); ctx.fill();
+    ctx.fillStyle = '#FFE88A'; ctx.beginPath(); ctx.moveTo(-4 * sc, 2); ctx.quadraticCurveTo(-4 * sc, -5 * sc, -Math.sin(t * 15) * 1.5, -11 * sc); ctx.quadraticCurveTo(4 * sc, -5 * sc, 4 * sc, 2); ctx.fill();
+    // Deterministic rising golden sparks so every frame sparkles with fire life
+    for (let i = 0; i < 4; i += 1) {
+      const cyc = (t * 0.9 + i * 0.27 + b.id * 0.13) % 1;
+      const sx = Math.sin(cyc * 7 + i * 2.1) * 8;
+      const sy = -6 - cyc * 24;
+      circ(ctx, sx, sy, 1.8 * (1 - cyc * 0.6), `rgba(255,222,126,${(1 - cyc) * 0.9})`);
+    }
   } else circ(ctx, 0, 0, 6, '#4B5056');
   if ((b.cookingTimer || 0) > 0 && fr > 0) { line(ctx, -11, -10, 11, -10, '#6E4B2B', 1.6); ell(ctx, 0, -10, 5.5, 2.8, 0, '#E89D48', '#4A2408', 1); }
   ctx.restore();
@@ -190,6 +200,10 @@ function drawHut(ctx, b, state) {
   if (inside) { ctx.fillStyle = 'rgba(255,188,92,0.18)'; ctx.fillRect(-19, -8, 38, 20); }
   ctx.fillStyle = '#6E4C2F'; ctx.fillRect(-23, -8, 5, 22); ctx.fillRect(18, -8, 5, 22);
   ctx.fillStyle = '#20150D'; ctx.fillRect(-7, 4, 14, 11);
+  // Cozy warm hearth window beside hut doorway (glows in dusk/night!)
+  const duskOrNight = state.time?.phase === 'dusk' || state.time?.phase === 'night';
+  rrect(ctx, -17, 5, 6, 6, 1, duskOrNight ? '#FFD878' : '#7D929E', '#3A2614', 1.1);
+  if (duskOrNight) glow(ctx, -14, 8, 13, 'rgba(255,210,104,0.45)', 'rgba(255,160,52,0)');
   // Subtle built-in hut storage trunk tucked inside east wall
   rrect(ctx, 9, 4, 8, 6, 1.5, '#7A5230', '#D9B15E', 1);
   ctx.globalAlpha = inside ? 0.42 : 1;

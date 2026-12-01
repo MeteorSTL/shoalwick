@@ -134,9 +134,12 @@ function record(director, ticks, plan = () => ({})) {
   for (let tick = 0; tick < ticks; tick += 1) step(director, plan(tick));
 }
 
-/** Cover: day three at late dusk. The first wave reaches a lit, walled camp. */
+/**
+ * Cover: a clear day-three dusk. The first wave reaches a lit, walled camp, and the keeper has just
+ * hurled a spear at the nearest lurker, still in the air when the frame is taken.
+ */
 function coverScene(seed, view) {
-  const d = settle(createDirector(seed, view));
+  const d = settle(createDirector(seedWithWeather(seed, 3, 'clear'), view));
   waitUntil(d, at(3, 'dusk', 0.45));
   const home = { x: d.state.player.x, y: d.state.player.y };
   craftAndPlace(d, 'hut', -24, -74);
@@ -146,7 +149,7 @@ function coverScene(seed, view) {
   // An arc of stakes on the seaward side, every site inside the keeper's reach (82 px).
   for (const [dx, dy] of [[62, -44], [72, 0], [62, 44]]) craftAndPlace(d, 'palisade', dx, dy);
   walkTo(d, home.x, home.y, 120);
-  stock(d.state, 'spear', 1);
+  stock(d.state, 'spear', 3);
   stock(d.state, 'wood', 5);
   stock(d.state, 'stone', 3);
   stock(d.state, 'berries', 2);
@@ -160,7 +163,16 @@ function coverScene(seed, view) {
   const driftwood = resources.find((node) => node.kind === 'wood' && node.remaining > 0 &&
     Math.hypot(node.x - player.x, node.y - player.y) <= SURVIVOR.reach);
   if (driftwood) step(d, { actions: [{ type: 'interact', x: driftwood.x, y: driftwood.y }] });
-  record(d, 16);
+  record(d, 62);
+  // The throw: at the nearest creature within reach of a spear's flight, caught mid-air.
+  const prey = d.state.creatures
+    .filter((creature) => Math.hypot(creature.x - player.x, creature.y - player.y) < 200)
+    .sort((a, b) => (b.kind === 'lurker') - (a.kind === 'lurker') ||
+      Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+  if (prey) {
+    step(d, { actions: [{ type: 'throw', x: prey.x, y: prey.y }] });
+    record(d, 6);
+  }
   return d;
 }
 
@@ -199,14 +211,15 @@ function dayScene(seed, view) {
   return d;
 }
 
-/** The first seed from `seed` whose `day` dawns snowy, read from the game's own weather table. */
-function snowySeed(seed, day) {
+/** The first seed from `seed` whose `day` dawns with weather `kind`, read from the game's own table. */
+function seedWithWeather(seed, day, kind) {
   for (let offset = 0; offset < 500; offset += 1) {
     const candidate = (seed + offset) >>> 0;
-    if (weatherKindForDay(candidate, day) === 'snow') return candidate;
+    if (weatherKindForDay(candidate, day) === kind) return candidate;
   }
   return seed;
 }
+const snowySeed = (seed, day) => seedWithWeather(seed, day, 'snow');
 
 /**
  * Snow camp: a snowbound afternoon on day two. The keeper has raised a driftwood hut and set a
@@ -326,7 +339,7 @@ function ranchScene(seed, view) {
  * ringed the fire with stake beds and palisades and stands at the edge of the light, spear raised.
  */
 function bossScene(seed, view) {
-  const d = settle(createDirector(seed, view));
+  const d = settle(createDirector(seedWithWeather(seed, 5, 'rain'), view));
   waitUntil(d, at(5, 'dusk', 0.2));
   const { state } = d;
   craftAndPlace(d, 'hut', -24, -74);

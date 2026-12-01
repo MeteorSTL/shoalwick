@@ -11,10 +11,10 @@ export function createLightingLayer() {
 
 function ambientFor(time) {
   const p = Math.max(0, Math.min(1, time.phaseProgress || 0));
-  if (time.phase === 'day') return { r: 255, g: 245, b: 215, alpha: 0, wash: 0.05 };
-  if (time.phase === 'dusk') return { r: 54, g: 24, b: 36, alpha: 0.08 + p * 0.30, wash: 0.18 * (1 - p * 0.3) };
+  if (time.phase === 'day') return { r: 255, g: 245, b: 215, alpha: 0, wash: 0.06 };
+  if (time.phase === 'dusk') return { r: 28, g: 24, b: 48, alpha: 0.12 + p * 0.24, wash: 0.24 * (1 - p * 0.25) };
   if (time.phase === 'night') return { r: 7, g: 19, b: 29, alpha: 0.42 + Math.min(1, p * 4) * 0.36, wash: 0 };
-  return { r: 36, g: 32, b: 56, alpha: 0.74 * (1 - p), wash: 0.1 * p };
+  return { r: 36, g: 32, b: 56, alpha: 0.74 * (1 - p), wash: 0.12 * p };
 }
 
 export function drawLightingAndFog(ctx, state, cam, layer, vw, vh) {
@@ -44,7 +44,7 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh) {
   }
   if (state.lights.length) {
     const d = state.time.phase === 'day'; const u = state.time.phase === 'dusk';
-    const warm = d ? 0.1 : u ? 0.25 : 0.28; const core = d ? 0.14 : u ? 0.34 : 0.42;
+    const warm = d ? 0.1 : u ? 0.30 : 0.32; const core = d ? 0.14 : u ? 0.38 : 0.44;
     const exp = state.weather.kind === 'fog' ? 1.16 : 1;
     for (const pass of [0, 1]) {
       ctx.save(); if (pass) ctx.globalCompositeOperation = 'screen';
