@@ -59,23 +59,37 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
         const site = buildPreview(state, kit, at);
         actions.push({ type: 'build', item: kit, x: site.x, y: site.y });
       }
-      else actions.push({ type: 'interact', x: at.x, y: at.y });
+      else actions.push(actionAt(state, at));
       controls.holdTimer = HOLD_REPEAT;
     }
   }
 
-  // Holding the button keeps chopping, digging or striking at the cursor.
+  // Holding the button keeps chopping, digging or striking toward the cursor.
   if (input.mouseDown && !kit && frame.clicks.length === 0) {
     controls.holdTimer -= dt;
     if (controls.holdTimer <= 0 && !hitTestHud(input.pointer.x, input.pointer.y, state, view.width, view.height, { craftOpen: controls.craftOpen })) {
-      const at = worldAt(input.pointer);
-      actions.push({ type: 'interact', x: at.x, y: at.y });
+      actions.push(actionAt(state, worldAt(input.pointer)));
       controls.holdTimer = HOLD_REPEAT;
     }
   }
 
   controls.preview = kit && input.pointer.inside ? buildPreview(state, kit, worldAt(input.pointer)) : null;
   return actions;
+}
+
+/** Pixels around the cursor that count as "on" a node, build or snared animal. */
+const POINT_SLACK = 26;
+
+/**
+ * A click on something usable (a resource, a build, a snared animal) uses it; a click anywhere
+ * else swings toward the cursor, so a strike never needs a pixel-perfect aim at a creature.
+ */
+export function actionAt(state, at) {
+  const under = (entry, radius = 0) => Math.hypot(entry.x - at.x, entry.y - at.y) <= Math.max(POINT_SLACK, radius);
+  const usable = state.resources.some((node) => node.remaining > 0 && under(node)) ||
+    state.buildings.some((building) => under(building, building.radius)) ||
+    (state.animals ?? []).some((animal) => animal.snaredFor > 0 && under(animal, animal.radius));
+  return { type: usable ? 'interact' : 'attack', x: at.x, y: at.y };
 }
 
 /** The kit item in the selected slot, or null when the slot holds no buildable kit. */

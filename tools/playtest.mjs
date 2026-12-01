@@ -93,5 +93,19 @@ while (state.status === 'playing' && state.time.nightsSurvived < 1 && state.time
 }
 check(`keeper survives the first night by the fire (status ${state.status}, cause ${state.deathCause})`, state.status === 'playing' || state.deathCause === 'starvation');
 
+// A click on open ground swings toward the cursor (no need to click exactly on a creature).
+for (let wait = 0; wait < 40; wait += 1) frame();
+snapCamera(camera, state, VIEW.width, VIEW.height);
+let swung = false;
+for (const [dx, dy] of [[0, -70], [70, 0], [0, 70], [-70, 0], [50, 50], [-50, -50]]) {
+  if (swung) break;
+  const x = state.player.x + dx;
+  const y = state.player.y + dy;
+  const onSomething = state.resources.some((node) => node.remaining > 0 && Math.hypot(node.x - x, node.y - y) < 30) ||
+    state.buildings.some((building) => Math.hypot(building.x - x, building.y - y) < building.radius + 30);
+  if (!onSomething) swung = clickWorld(x, y).some((event) => event.type === 'swing');
+}
+check('clicking open ground swings toward the cursor', swung);
+
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

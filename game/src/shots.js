@@ -8,6 +8,7 @@ import { createState, stepSimulation } from './simulation.js';
 import { addItem, countItem } from './systems/inventory.js';
 import { createRng } from './rng.js';
 import { tileAt } from './world/terrain.js';
+import { weatherKindForDay } from './world/weather.js';
 import { buildPreview, createControls } from './controls.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
@@ -195,21 +196,36 @@ function dayScene(seed, view) {
   return d;
 }
 
-/** Craft: dusk of day two, the craft drawer open and a lantern post ghosted beside the fire. */
+/** The first seed from `seed` whose `day` dawns snowy, read from the game's own weather table. */
+function snowySeed(seed, day) {
+  for (let offset = 0; offset < 500; offset += 1) {
+    const candidate = (seed + offset) >>> 0;
+    if (weatherKindForDay(candidate, day) === 'snow') return candidate;
+  }
+  return seed;
+}
+
+/**
+ * Snow camp: a snowbound afternoon on day two. The keeper has raised a driftwood hut and set a
+ * snare beside the fire, and stands with the craft drawer open, a lantern post ghosted in reach.
+ */
 function craftScene(seed, view) {
-  const d = settle(createDirector(seed, view));
-  waitUntil(d, at(2, 'dusk', 0.2));
+  const d = settle(createDirector(snowySeed(seed, 2), view));
+  waitUntil(d, at(2, 'day', 0.75));
+  craftAndPlace(d, 'hut', -58, -50);
+  craftAndPlace(d, 'snare', 66, 30);
   stock(d.state, 'wood', 6);
   stock(d.state, 'stone', 4);
   stock(d.state, 'reed', 2);
   stock(d.state, 'mistglass', 1);
   step(d, { actions: [{ type: 'craft', recipe: 'lantern' }] });
   select(d, 'lanternKit');
+  waitUntil(d, at(2, 'dusk', 0.15));
   record(d, 30);
   d.controls.craftOpen = true;
   // The cursor rests on the first open patch of ground within reach, as a player's would.
   for (let turn = 0; turn < 16; turn += 1) {
-    const angle = Math.PI * 1.1 + turn * 0.4;
+    const angle = Math.PI * 0.2 + turn * 0.4;
     const site = { x: d.state.player.x + Math.cos(angle) * 62, y: d.state.player.y + Math.sin(angle) * 62 };
     d.controls.preview = buildPreview(d.state, 'lanternKit', site);
     if (d.controls.preview.valid) break;
