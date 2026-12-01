@@ -534,10 +534,10 @@ function drawBossBar(ctx, state, viewW, clockRect) {
   ctx.textAlign = 'right';
   ctx.fillText(`${Math.ceil(boss.health)} / ${boss.maxHealth}`, x + w - 14, y + 12);
 
-  rrect(ctx, x + 12, y + 21, w - 24, 10, 3, '#0B0610', '#8C3554', 1);
+  rrect(ctx, x + 12, y + 21, w - 24, 10, 3, '#100A06', '#9C6B28', 1);
   if (ratio > 0) {
     const g = ctx.createLinearGradient(x + 12, y, x + w - 12, y);
-    g.addColorStop(0, '#B82556'); g.addColorStop(0.65, '#E83F6F'); g.addColorStop(1, '#FF9E44');
+    g.addColorStop(0, '#B85214'); g.addColorStop(0.55, '#EB8A28'); g.addColorStop(1, '#FFE47A');
     rrect(ctx, x + 13, y + 22, Math.max(4, (w - 26) * ratio), 8, 2, g);
   }
   ctx.restore();

@@ -31,13 +31,15 @@ sound is in `game/`, and the art is drawn and the sound synthesised in code.
 | Right click | Gather or strike, even with a kit selected |
 | 1–7 / wheel | Choose an item |
 | C | Craft and build drawer |
-| E | Eat |
+| E | Eat or apply the selected Kelp Poultice |
 | F | Stoke the nearest fire with driftwood |
 | T | Light a torch |
 | Q | Toss raw fish at the cursor to distract Mistlings |
 | Esc | Pause |
 
 Rain and darkness drain warmth. Stay near a lit fire or lantern to warm up. Cook or dry raw fish before it spoils.
+Keeping hunger at 60 or higher and warmth at 55 or higher restores health over time. A hut speeds up recovery, and cooked food or a Kelp Poultice can restore health immediately.
+The Wickeater leads every fifth night. The next cycle starts with fewer creatures that hit harder and take more damage to defeat.
 
 ## Layout
 

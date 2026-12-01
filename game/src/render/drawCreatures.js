@@ -125,63 +125,64 @@ function drawLurker(ctx, c, angle, elapsed) {
 
 function drawWickeater(ctx, c, angle, elapsed) {
   const pulse = Math.sin(elapsed * 5.5 + c.id);
-  const scale = Math.max(1.22, (c.radius || 26) / 24);
-  const wind = (c.tellTimer || 0) > 0 ? Math.max(0.2, 1 - c.tellTimer / (CREATURES.wickeater?.slamWindup || 0.55)) : 0;
+  const scale = Math.max(1.26, (c.radius || 26) / 23);
+  const wind = (c.tellTimer || 0) > 0 ? Math.max(0.2, 1 - c.tellTimer / (CREATURES.wickeater?.slamWindup || 0.72)) : 0;
   const hitA = (c.hitTimer || 0) > 0.06 ? Math.min(0.35, c.hitTimer * 2) : 0;
-  const hull = [[25, 0], [16, -21], [-5, -24], [-22, -16], [-26, 0], [-22, 16], [-5, 24], [16, 21]];
+  const hull = [[26, 0], [17, -22], [-5, -25], [-23, -17], [-27, 0], [-23, 17], [-5, 25], [17, 22]];
 
   ctx.save();
   ctx.translate(c.x, c.y);
   ctx.rotate(angle);
   ctx.scale(scale, scale);
 
-  // Dark abyssal boss vortex aura
-  glow(ctx, -2, 0, 38 + pulse * 3, 'rgba(130,28,74,0.34)', 'rgba(20,10,32,0.28)', 'rgba(20,10,32,0)');
+  // Scorched soot & molten ember boss aura (distinct charred-gold palette vs purple Lurker!)
+  glow(ctx, 0, 0, 44 + pulse * 3, 'rgba(255,164,52,0.38)', 'rgba(28,18,10,0.42)', 'rgba(18,12,8,0)');
 
   if (wind > 0) {
-    ctx.fillStyle = `rgba(255,64,108,${0.18 + wind * 0.28})`;
-    ctx.strokeStyle = `rgba(255,190,110,${0.5 + wind * 0.45})`;
+    ctx.fillStyle = `rgba(255,148,44,${0.2 + wind * 0.28})`;
+    ctx.strokeStyle = `rgba(255,228,120,${0.55 + wind * 0.42})`;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(12, 0); ctx.arc(12, 0, 34 + wind * 14, -0.68, 0.68); ctx.closePath();
     ctx.fill(); ctx.stroke();
   }
 
-  // Four writhing abyssal fog tendrils trailing behind
+  // Four trailing charred-ash & molten-ember plumes
   ctx.lineCap = 'round';
-  for (const [i, ty] of [-13, -4.5, 4.5, 13].entries()) {
+  for (const [i, ty] of [-14, -5, 5, 14].entries()) {
     const w = Math.sin(elapsed * 7 + i * 1.6) * 5;
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(109,228,214,0.52)' : 'rgba(220,56,104,0.5)';
-    ctx.lineWidth = 3.8;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,176,64,0.58)' : 'rgba(54,40,28,0.68)';
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(-14, ty);
-    ctx.quadraticCurveTo(-28, ty + w, -40, ty - w * 0.7);
+    ctx.quadraticCurveTo(-28, ty + w, -42, ty - w * 0.7);
     ctx.stroke();
   }
 
-  // Twin towering serrated driftwood-bone antlers / devouring mandibles
+  // Twin curved tarnished-brass lighthouse horns / devouring mandibles
   for (const s of [-1, 1]) {
     ctx.save();
     ctx.translate(12 - wind * 6, s * 17);
     ctx.rotate(s * (-0.22 + wind * 0.36));
-    poly(ctx, [[-4, -4 * s], [16, -9 * s], [28, 3 * s], [11, 7 * s]], '#381B45', hitA > 0 ? '#FFE2EC' : '#120718', 1.8);
-    line(ctx, 2, -4 * s, 21, 1 * s, '#B884C9', 1.5);
+    poly(ctx, [[-4, -4 * s], [16, -9 * s], [30, 3 * s], [11, 7 * s]], '#2B2118', hitA > 0 ? '#FFF2CC' : '#0E0A07', 1.8);
+    line(ctx, 2, -4 * s, 23, 1 * s, '#E2B14D', 2);
     ctx.restore();
   }
 
-  // Massive jagged obsidian carapace + cracked ribs
-  poly(ctx, hull, '#1C0E26', hitA > 0 ? '#FFE2EC' : '#09040E', 2.4);
-  poly(ctx, [[12, 0], [5, -15], [-13, -15], [-19, 0], [-13, 15], [5, 15]], '#3F2452');
-  if (hitA > 0) poly(ctx, hull, `rgba(255,214,228,${hitA})`);
+  // Colossal charred soot-black iron carapace with tarnished antique-brass rib plates
+  poly(ctx, hull, '#16120F', hitA > 0 ? '#FFF2CC' : '#080605', 2.4);
+  poly(ctx, [[13, 0], [5, -16], [-13, -16], [-20, 0], [-13, 16], [5, 16]], '#3B2D1E', '#B8893A', 1.6);
+  if (hitA > 0) poly(ctx, hull, `rgba(255,236,196,${hitA})`);
 
-  // Hollow iron lantern-cage ribcore burning with a stolen flickering wick flame!
-  glow(ctx, -2, 0, 14 + pulse * 2, 'rgba(255,180,72,0.9)', 'rgba(255,58,108,0.45)', 'rgba(255,58,108,0)');
-  ell(ctx, -2, 0, 7.5, 6, 0, '#FF8A38', '#14081A', 1.6);
-  circ(ctx, -1, 0, 3.6 + pulse * 0.4, '#FFE68A');
-  line(ctx, -8, -4, 4, -4, '#241230', 1.6);
-  line(ctx, -8, 4, 4, 4, '#241230', 1.6);
+  // Oversized blazing stolen-wick furnace core caged behind dark iron lantern ribs!
+  glow(ctx, -1, 0, 24 + pulse * 3, 'rgba(255,232,128,0.95)', 'rgba(255,134,32,0.62)', 'rgba(255,110,20,0)');
+  ell(ctx, -1, 0, 11.5, 9.5, 0, '#FF8C24', '#1A120A', 1.8);
+  ell(ctx, 0, 0, 7.2 + pulse * 0.6, 6 + pulse * 0.5, 0, '#FFF29C');
+  line(ctx, -11, -5, 9, -5, '#1D150E', 2);
+  line(ctx, -11, 5, 9, 5, '#1D150E', 2);
+  line(ctx, -1, -9, -1, 9, '#1D150E', 1.8);
 
-  // Five blazing crown eyes (golden-crimson center + 4 crimson flankers)
-  for (const [ex, ey, er, col] of [[15, -9, 2.3, '#FF3B72'], [18, -4.5, 2.5, '#FF4F7B'], [20, 0, 3.4, '#FFE066'], [18, 4.5, 2.5, '#FF4F7B'], [15, 9, 2.3, '#FF3B72']]) {
+  // Five blazing solar-gold & fiery-amber crown eyes
+  for (const [ex, ey, er, col] of [[15, -9.5, 2.4, '#FF9E2C'], [18.5, -4.8, 2.7, '#FFC44D'], [21, 0, 3.8, '#FFF7B2'], [18.5, 4.8, 2.7, '#FFC44D'], [15, 9.5, 2.4, '#FF9E2C']]) {
     circ(ctx, ex, ey, er, col);
   }
   ctx.restore();
@@ -224,13 +225,13 @@ export function drawCreatureEyesOverlay(ctx, state) {
     ctx.translate(c.x, c.y);
     ctx.rotate(heading(c, state));
     if (isBoss(c)) {
-      const sc = Math.max(1.22, (c.radius || 26) / 24);
+      const sc = Math.max(1.26, (c.radius || 26) / 23);
       ctx.scale(sc, sc);
-      ctx.shadowColor = '#FF386B'; ctx.shadowBlur = 14;
-      circ(ctx, -1, 0, 3.8, '#FFC966');
-      circ(ctx, 18, -4.5, 2.4, '#FF4F7B');
-      circ(ctx, 20, 0, 3.2, '#FFE878');
-      circ(ctx, 18, 4.5, 2.4, '#FF4F7B');
+      ctx.shadowColor = '#FF9E2C'; ctx.shadowBlur = 16;
+      ell(ctx, 0, 0, 7.5, 6.2, 0, '#FFE47A');
+      circ(ctx, 18.5, -4.8, 2.5, '#FFB84D');
+      circ(ctx, 21, 0, 3.5, '#FFF7B2');
+      circ(ctx, 18.5, 4.8, 2.5, '#FFB84D');
     } else if (c.kind === 'lurker') {
       const sc = Math.max(1.22, (c.radius || 17) / 17);
       ctx.scale(sc, sc);
@@ -266,12 +267,14 @@ export function drawThreatIndicators(ctx, state, camera, viewW, viewH) {
     const sin = Math.sin(a);
     const t = Math.min(Math.abs(cos) > 0.001 ? (viewW * 0.5 - pad) / Math.abs(cos) : 9999,
       Math.abs(sin) > 0.001 ? (viewH * 0.5 - pad) / Math.abs(sin) : 9999);
-    const big = c.kind === 'lurker';
+    const boss = isBoss(c);
+    const big = boss || c.kind === 'lurker';
     ctx.save();
     ctx.translate(viewW * 0.5 + cos * t, viewH * 0.5 + sin * t);
     ctx.rotate(a);
     ctx.globalAlpha = 0.65 + Math.sin(state.time.elapsed * 7 + c.id) * 0.35;
-    poly(ctx, [[big ? 12 : 9, 0], [-6, big ? -7 : -5], [-3, 0], [-6, big ? 7 : 5]], big ? '#FF4F7B' : '#6DE4D6', '#0A131A', 2);
+    poly(ctx, [[boss ? 15 : big ? 12 : 9, 0], [-6, big ? -7 : -5], [-3, 0], [-6, big ? 7 : 5]],
+      boss ? '#FFC84D' : big ? '#FF4F7B' : '#6DE4D6', '#0A131A', 2);
     ctx.restore();
   }
   ctx.restore();
