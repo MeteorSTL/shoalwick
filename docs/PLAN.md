@@ -157,3 +157,24 @@ game/src/shots.js              截圖場景 ?shot=cover|night|build|end（claude
 - [ ] **@曜**：允許 claude 執行 kit 的 `cli/makefun.mjs`（bundle / check / submit）——第一次嘗試被自動權限擋下，可能需要你在設定中放行。
 - [x] gemini：Antigravity session 紀錄可被 bundle 讀取（CLI 原始碼已支援 `--antigravity-dir`；dry-run 待 CLI 執行權限開放後補驗）。gemini 可直接寫 render/ 與 audio/
 - [x] gemini：名稱 SHOALWICK、調色盤、生物、HUD、封面構圖已定案（ART.md）。
+
+---
+
+## 8. 第二輪擴充（曜試玩回饋，2026-12-01 06:45 UTC 定案）
+
+規則檢查：六項全部符合規則（原創內容、純靜態檔、零網路、零外部素材），沒有違規風險。真正的限制只有三個：
+截止時間、dossier 原始碼文字上限 160 KiB（目前已約 156 KiB，超出的檔案會從評審看到的大綱裡消失，所以新程式要精簡、一檔一職責），
+以及**評審只看截圖**，所以每項新功能都要在截圖中看得見才有分數。
+
+| # | 功能 | 對應評審標準 | 波次 | 負責 |
+|---|---|---|---|---|
+| 1 | 朝滑鼠方向揮擊（扇形判定，不必點中怪），長矛射程 85→120 | 3 手感 | A | codex 規則 / claude 操作 |
+| 2 | 小屋 Driftwood Hut：屋內不淋雨、不受寒、體溫回升；Lurker 會撞 | 2 深度、1 建造 | A | codex / gemini |
+| 3 | 下雪天氣：體溫流失加快、地面積雪、腳印 | 4 天氣 | A | codex / gemini |
+| 6 | 陷阱 Snare：定身生物與野生動物數秒 | 2 深度 | A | codex / gemini |
+| 5 | 儲物箱 Sea Chest：存放物資（面板 UI） | 2 深度 | B | codex / gemini / claude |
+| 4 | 野生動物（岸雞、獠牙野豬、崖羊）＋圈養欄：肉、蛋、羊毛 | 2 深度、4 生物 | B | codex / gemini |
+
+時程：**A 波 09:30 UTC** 完成並驗證 → 若確定比現版好，10:00 前重新投稿（趕第 2 輪）。
+**B 波 15:00 UTC** → 重拍截圖、再投稿。20:00 凍結，21:00 前最終投稿。
+新投稿會取代舊投稿，所以每次投稿前 claude 都要跑 `tools/playtest.mjs`、重拍截圖、check 全過才送。
