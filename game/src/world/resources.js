@@ -91,7 +91,8 @@ export function dropItem(state, kind, count, x, y, expiresAt) {
 }
 
 export function gatherResource(state, resource) {
-  if (!resource.loose && resource.kind === 'fish' && countItem(state.inventory, 'spear') === 0) return 'needSpear';
+  if (!resource.loose && resource.kind === 'fish' &&
+      !countItem(state.inventory, 'spear') && !countItem(state.inventory, 'glassSpear')) return 'needSpear';
   if (!addItem(state.inventory, resource.kind, 1, resource.expiresAt)) return 'inventoryFull';
   if (resource.expiresAt) resource.expiresAt = resource.expiresAt.slice(1);
   resource.remaining -= 1;

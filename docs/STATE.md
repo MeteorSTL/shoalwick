@@ -16,7 +16,7 @@ Positions and distances use world pixels. The tile grid starts at (0, 0). The in
 | `weather` | `{ kind, intensity, snowCover }`. Kind is `clear`, `fog`, `rain` or `snow`. The first day is clear. Intensity and snow cover are from 0–1. |
 | `fog` | `{ radius, targetRadius }`. Radii in world pixels around `world.spawn`. `radius` follows the current strength; `targetRadius` is the radius at the end of the current period. |
 | `world` | `{ width, height, tileSize, tiles, spawn }`. Dimensions count tiles. `tiles[y * width + x]` is `water`, `sand`, `grass` or `rock`. `spawn` is `{x,y}`. Use `tileAt(world,x,y)` for world coordinates. |
-| `player` | `{ x, y, vx, vy, radius, facingX, facingY, moving, walkPhase, health, hunger, warmth, maxWarmth, hurtFor, attackCooldown, swingTimer, swingKind, torchFuel }`. Velocity is in pixels per second after collision. Walk phase loops from 0 to 1 with distance walked. Swing kind is `spear`, `unarmed` or `null`. |
+| `player` | `{ x, y, vx, vy, radius, facingX, facingY, moving, walkPhase, health, hunger, warmth, maxWarmth, hurtFor, attackCooldown, swingTimer, swingKind, torchFuel }`. Velocity is in pixels per second after collision. Walk phase loops from 0 to 1 with distance walked. Swing kind is `spear`, `glassSpear`, `unarmed` or `null`. |
 | `inventory` | `{ slots, selected, elapsed }`. Seven slots, each `null` or `{item, count}`. Raw fish slots also have `expiresAt`, an ordered array of per-fish timestamps in elapsed seconds. Selected is zero-based. |
 | `resources` | `{ id, kind, x, y, remaining, capacity, regrowAt, wobbleTimer }` entries. Kind is `wood`, `stone`, `reed`, `berries`, `fish` or `mistglass`. Exhausted entries have `remaining: 0`; `regrowAt` is either an elapsed time or `null`. |
 | `buildings` | `{ id, kind, x, y, radius, health, maxHealth, fuel, maxFuel, hitTimer, cookingTimer }` entries. Kind is `campfire`, `palisade`, `lantern`, `dryingRack`, `hut`, `snare`, `chest` or `pen`. Optional kind-specific fields are below. |
@@ -49,7 +49,7 @@ All timers and fuel values are seconds. The effect durations are in `VISUAL_TIMI
 | Action | Payload and behavior |
 | --- | --- |
 | `select` | `slot`, zero-based |
-| `interact` | `x, y`. Hit a creature, gather a resource, feed a fire if wood is selected, cook fish at a lit build if fish is selected, or dry fish at a rack. Fishing requires a spear in the bag. Select the spear to use it in combat. |
+| `interact` | `x, y`. Hit a creature, gather a resource, feed a fire if wood is selected, cook fish at a lit build if fish is selected, or dry fish at a rack. Fishing requires either spear in the bag. Select a spear to use it in combat. |
 | `craft` | `recipe`, ID from `RECIPES` |
 | `build` | `x, y`. Places the selected kit. An optional `item` explicitly identifies a kit in the bag. |
 | `eat` | Eats selected food |
@@ -82,7 +82,8 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 
 | Feature | Simulation contract |
 | --- | --- |
-| Directional strike | `{type:'strike', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space uses the cooldown. The nearest target in the arc takes the hit. Base reach is 45 px or 120 px with a selected spear. `player.swingAngle` persists for `swingTimer`. The existing `attack` action is accepted as an alias. |
+| Directional strike | `{type:'strike', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space uses the cooldown. The nearest target in the arc takes the hit. `COMBAT.strikes` defines base reach and damage: 45 px and 12 HP unarmed, 120 px and 30 HP with Spear, 145 px and 46 HP with Glass Spear. `player.swingAngle` persists for `swingTimer`. The existing `attack` action is accepted as an alias. |
+| Glass Spear | Recipe and item key `glassSpear`. The Tools & Supplies recipe consumes two Driftwood and two Mistglass. It shares the regular spear's arc and cooldown. Both `player.swingKind` and `swing.kind` are `glassSpear` during its strike. |
 | Driftwood Hut | Recipe `hut` yields `hutKit`. The keeper walks through the hut footprint and receives warmth and precipitation shelter in its inner area. `player.shelterId` is the hut ID inside that area, or `null`. Creatures collide with huts, and Lurkers can batter them. |
 | Snow | `weather.kind` may be `snow`. `weather.intensity` is the snowfall weight and `weather.snowCover` accumulates and melts from 0–1. `weatherKindForDay(seed,day)` in `world/weather.js` previews a day's weather for screenshot staging. |
 | Snare | Recipe `snare` yields `snareKit`. A snare is passable, uses `building.armed`, and restrains one creature for four seconds. Read the creature's `snaredFor` and `aiState === 'snared'`. Click an empty spent snare to rearm. |

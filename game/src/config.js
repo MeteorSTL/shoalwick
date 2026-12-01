@@ -52,6 +52,7 @@ export const ITEMS = {
   campfireKit: { label: 'Campfire Kit', stack: 4, building: 'campfire' },
   torch: { label: 'Torch', stack: 4 },
   spear: { label: 'Spear', stack: 1 },
+  glassSpear: { label: 'Glass Spear', stack: 1 },
   palisadeKit: { label: 'Palisade Kit', stack: 6, building: 'palisade' },
   lanternKit: { label: 'Lantern Kit', stack: 4, building: 'lantern' },
   dryingRackKit: { label: 'Drying Rack Kit', stack: 4, building: 'dryingRack' },
@@ -70,6 +71,7 @@ export const RECIPES = {
   campfire: { label: 'Campfire', group: 'shelter', cost: { wood: 3, stone: 2 }, item: 'campfireKit' },
   torch: { label: 'Torch', group: 'supplies', cost: { wood: 1, reed: 1 }, item: 'torch' },
   spear: { label: 'Spear', group: 'supplies', cost: { wood: 2, stone: 1 }, item: 'spear' },
+  glassSpear: { label: 'Glass Spear', group: 'supplies', cost: { wood: 2, mistglass: 2 }, item: 'glassSpear' },
   palisade: { label: 'Palisade', group: 'defense', cost: { wood: 2 }, item: 'palisadeKit' },
   lantern: { label: 'Lantern Post', group: 'shelter', cost: { stone: 2, mistglass: 1 }, item: 'lanternKit' },
   dryingRack: { label: 'Drying Rack', group: 'supplies', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
@@ -115,12 +117,11 @@ export const CREATURES = {
 };
 
 export const COMBAT = {
-  unarmedReach: 45,
-  spearReach: 120,
-  unarmedArc: Math.PI * 0.29,
-  spearArc: Math.PI * 0.19,
-  unarmedDamage: 12,
-  spearDamage: 30,
+  strikes: {
+    unarmed: { reach: 45, arc: Math.PI * 0.29, damage: 12 },
+    spear: { reach: 120, arc: Math.PI * 0.19, damage: 30 },
+    glassSpear: { reach: 145, arc: Math.PI * 0.19, damage: 46 },
+  },
   cooldown: 0.38,
   knockback: 18,
 };

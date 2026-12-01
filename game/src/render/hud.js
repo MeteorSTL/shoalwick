@@ -10,9 +10,9 @@ const UI = 'bold "Trebuchet MS", "Segoe UI", sans-serif';
 
 const HINTS = {
   campfire: 'Light + Cook', torch: 'Mobile Light', spear: 'Long-Reach Strike',
-  palisade: 'Blocks Threats', lantern: 'Wide Safe Light', dryingRack: 'Dries Raw Fish',
-  hut: 'Shelter + Warmth', snare: 'Roots Threats', stakeBed: 'Damages + Slows',
-  poultice: 'Restores Health', chest: 'Stores Supplies', pen: 'Houses Livestock',
+  glassSpear: 'Crystal Heavy Strike', palisade: 'Blocks Threats', lantern: 'Wide Safe Light',
+  dryingRack: 'Dries Raw Fish', hut: 'Shelter + Warmth', snare: 'Roots Threats',
+  stakeBed: 'Damages + Slows', poultice: 'Restores Health', chest: 'Stores Supplies', pen: 'Houses Livestock',
 };
 
 const GROUPS = [
@@ -88,10 +88,11 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       line(ctx, 0, 11, 0, -2, '#7A5430', 3.5);
       circ(ctx, 0, -5, 5, '#F28627'); circ(ctx, 0, -6, 2.8, '#FFE484');
       break;
-    case 'spear':
+    case 'spear': case 'glassSpear':
       ctx.rotate(-0.7); ctx.lineCap = 'round';
-      line(ctx, -11, 0, 6, 0, '#855C36', 2.8);
-      poly(ctx, [[13, 0], [4, -4.5], [6, 0], [4, 4.5]], '#E4EFF5', '#2B3A45', 1.2);
+      line(ctx, -11, 0, 6, 0, item === 'glassSpear' ? '#495E6B' : '#855C36', 2.8);
+      poly(ctx, [[13.5, 0], [4, -4.8], [6, 0], [4, 4.8]], item === 'glassSpear' ? '#6AE6DA' : '#E4EFF5', item === 'glassSpear' ? '#144B52' : '#2B3A45', 1.2);
+      if (item === 'glassSpear') poly(ctx, [[12, 0], [6.5, -2.2], [7.5, 0], [6.5, 2.2]], '#DCFFFC');
       break;
     case 'campfireKit': case 'campfire':
       line(ctx, -8, 7, 8, 2, '#6B4829', 3.2); line(ctx, 8, 7, -8, 2, '#6B4829', 3.2);
@@ -146,23 +147,25 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
 
 function buildCraftRows(x, topY, w) {
   const all = Object.keys(RECIPES);
-  const rowH = all.length > 10 ? 32 : all.length > 7 ? 36 : 44;
+  const rowH = all.length > 12 ? 30 : all.length > 10 ? 32 : all.length > 7 ? 36 : 44;
+  const headerH = all.length > 12 ? 22 : 26;
+  const groupH = all.length > 12 ? 14 : 16;
   const rows = [];
   const recipeIds = [];
   const recipeRects = {};
-  let y = topY + 26;
+  let y = topY + headerH;
   for (const [key, label] of GROUPS) {
     const ids = all.filter((id) => (RECIPES[id].group || 'supplies') === key);
     if (!ids.length) continue;
-    rows.push({ kind: 'header', label, x: x + 10, y, w: w - 20, h: 16 });
-    y += 16;
+    rows.push({ kind: 'header', label, x: x + 10, y, w: w - 20, h: groupH });
+    y += groupH;
     for (const id of ids) {
       const rect = { kind: 'recipe', id, x: x + 10, y, w: w - 20, h: rowH };
       rows.push(rect); recipeIds.push(id); recipeRects[id] = rect;
       y += rowH;
     }
   }
-  return { x, y: topY, w, h: (y - topY) + 8, headerH: 26, rowH, groupH: 16, rows, recipeIds, recipeRects };
+  return { x, y: topY, w, h: (y - topY) + 6, headerH, rowH, groupH, rows, recipeIds, recipeRects };
 }
 
 export function getHudLayout(viewW, viewH, state) {
@@ -173,7 +176,7 @@ export function getHudLayout(viewW, viewH, state) {
   const vitals = { x: 16, y: 14, w: 252, h: typeof state?.player?.warmth === 'number' ? 108 : 80 };
   const clock = { x: Math.round((viewW - 266) * 0.5), y: 14, w: 266, h: 60 };
   const camp = { x: viewW - 258, y: 14, w: 242, h: 78 };
-  const craft = buildCraftRows(16, vitals.y + vitals.h + 8, 382);
+  const craft = buildCraftRows(16, vitals.y + vitals.h + 6, 392);
   const slots = Array.from({ length: INVENTORY_SLOTS }, (_, i) => ({ index: i, x: hx + 9 + i * (s + gap), y: hy + 9, w: s, h: s }));
   return { vitals, clock, camp, hotbar: { x: hx, y: hy, w: hw, h: s + 18 }, slots, craft };
 }
@@ -285,6 +288,8 @@ function selectedHint(slot, elapsed) {
   if (slot.item === 'torch') return `${n} — Press [T] to Light Torch`;
   if (d?.health && !d?.hunger) return `${n} — Press [E] to Heal (+${d.health} Health)`;
   if (d?.hunger) return `${n} — Press [E] to Eat (+${d.hunger} Hunger${d.health ? ` · +${d.health} HP` : ''})`;
+  if (slot.item === 'mistglass') return `${n} — for Lantern Post / Glass Spear`;
+  if (slot.item === 'glassSpear') return `${n} — Equipped (LMB Crystal Strike)`;
   if (slot.item === 'spear') return `${n} — Equipped (LMB to Strike)`;
   return `${n} — Press [C] to Craft`;
 }
@@ -359,7 +364,7 @@ function drawCraftDrawer(ctx, state, rect) {
       let cx = row.x + row.w - 6;
       for (const [m, need] of list.slice().reverse()) {
         const have = countItem(state.inventory, m);
-        const txt = `${m === 'mistglass' ? 'Glass' : m[0].toUpperCase() + m.slice(1)} ${have}/${need}`;
+        const txt = `${m[0].toUpperCase() + m.slice(1)} ${have}/${need}`;
         const pw = Math.ceil(ctx.measureText(txt).width) + (stacked ? 8 : 10);
         const px = cx - pw;
         rrect(ctx, px, py, pw, ph, 3.5, have >= need ? 'rgba(30,62,42,0.9)' : 'rgba(66,26,26,0.88)',

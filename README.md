@@ -40,6 +40,7 @@ sound is in `game/`, and the art is drawn and the sound synthesised in code.
 Rain and darkness drain warmth. Stay near a lit fire or lantern to warm up. Cook or dry raw fish before it spoils.
 Keeping hunger at 60 or higher and warmth at 55 or higher restores health over time. A hut speeds up recovery, and cooked food or a Kelp Poultice can restore health immediately.
 The Wickeater leads every fifth night. The next cycle starts with fewer creatures that hit harder and take more damage to defeat.
+Pick up Mistglass from fallen fog creatures to craft a Lantern Post or a longer-reaching Glass Spear.
 
 ## Layout
 

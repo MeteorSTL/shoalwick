@@ -38,7 +38,8 @@ export function ingestEvents(sys, state, cam = null) {
         break;
       case 'swing': case 'strike':
         addSlashArc(sys, p.x, p.y, Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1),
-          Number.isFinite(ev.reach) ? Math.min(72, ev.reach * 0.56) : (ev.kind === 'spear' ? 58 : 32), '#EAF7FC');
+          Number.isFinite(ev.reach) ? Math.min(82, ev.reach * 0.56) : (ev.kind === 'glassSpear' ? 72 : ev.kind === 'spear' ? 58 : 32),
+          ev.kind === 'glassSpear' ? '#9CF7EE' : '#EAF7FC');
         break;
       case 'snared': case 'snare':
         burst(sys, ev.x, ev.y, 10, '#E5C67E', 24, 72, 2, 3.8, 0.25, 0.5);

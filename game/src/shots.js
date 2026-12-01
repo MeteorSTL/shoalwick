@@ -261,7 +261,7 @@ function stormScene(seed, view) {
     const prey = target();
     if (!prey) break;
     const distance = Math.hypot(prey.x - d.state.player.x, prey.y - d.state.player.y);
-    if (distance <= COMBAT.spearReach + CREATURES[prey.kind].radius - 4) {
+    if (distance <= COMBAT.strikes.spear.reach + CREATURES[prey.kind].radius - 4) {
       const events = step(d, { actions: [{ type: 'interact', x: prey.x, y: prey.y }] });
       if (events.some((event) => event.type === 'hit')) {
         record(d, 6);
@@ -331,9 +331,11 @@ function bossScene(seed, view) {
   craftAndPlace(d, 'hut', -24, -74);
   for (const [dx, dy] of [[52, -34], [60, 8], [46, 46]]) craftAndPlace(d, 'stakeBed', dx, dy);
   for (const [dx, dy] of [[-54, 28], [-58, -18]]) craftAndPlace(d, 'palisade', dx, dy);
-  stock(state, 'spear', 1);
-  stock(state, 'wood', 6);
-  select(d, 'spear');
+  // Four nights of fallen fog creatures leave enough mistglass for a glass spear.
+  stock(state, 'mistglass', 2);
+  stock(state, 'wood', 8);
+  step(d, { actions: [{ type: 'craft', recipe: 'glassSpear' }] });
+  select(d, 'glassSpear');
   waitUntil(d, (s) => s.creatures.some((creature) => creature.kind === 'wickeater'));
   const boss = () => state.creatures.find((creature) => creature.kind === 'wickeater');
   d.recording = true;

@@ -8,15 +8,16 @@ export function attackDirection(state, x, y) {
   const { player, inventory } = state;
   if (player.attackCooldown > 0) return 'attackCooldown';
 
-  const spear = selectedItem(inventory) === 'spear';
-  const reach = spear ? COMBAT.spearReach : COMBAT.unarmedReach;
-  const cosine = Math.cos(spear ? COMBAT.spearArc : COMBAT.unarmedArc);
+  const item = selectedItem(inventory);
+  const kind = Object.hasOwn(COMBAT.strikes, item) ? item : 'unarmed';
+  const { reach, arc, damage } = COMBAT.strikes[kind];
+  const cosine = Math.cos(arc);
   const dx = x - player.x;
   const dy = y - player.y;
   const angle = dx || dy ? Math.atan2(dy, dx) : Math.atan2(player.facingY, player.facingX);
   player.attackCooldown = COMBAT.cooldown;
   player.swingTimer = VISUAL_TIMING.swing;
-  player.swingKind = spear ? 'spear' : 'unarmed';
+  player.swingKind = kind;
   player.swingAngle = angle;
   player.facingX = Math.cos(angle);
   player.facingY = Math.sin(angle);
@@ -34,7 +35,7 @@ export function attackDirection(state, x, y) {
     nearest = distance;
   }
   if (target) {
-    damageCreature(state, target, spear ? COMBAT.spearDamage : COMBAT.unarmedDamage, 'strike');
+    damageCreature(state, target, damage, 'strike');
     if (target.health > 0 && !(target.snaredFor > 0)) {
       moveBody(state, target, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
     }
