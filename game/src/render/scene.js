@@ -3,10 +3,11 @@
 
 import { applyCameraTransform } from './camera.js';
 import { createTerrainCache, drawWorld } from './drawTerrain.js';
-import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
 import { drawPlayer } from './drawKeeper.js';
+import { drawAnimals } from './drawAnimals.js';
 import { drawCreatureEyesOverlay, drawCreatures, drawThreatIndicators } from './drawCreatures.js';
 import { createLightingLayer, drawLightingAndFog, drawWeather } from './lighting.js';
+import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
 import { drawFloatingTexts, drawParticles } from './particles.js';
 import { drawHud } from './hud.js';
 import { drawChestPanel } from '../ui/chestPanel.js';
@@ -33,6 +34,7 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   drawResources(ctx, state);
   drawBuildings(ctx, state);
   if (controls?.preview) drawBuildPreview(ctx, state, controls.preview);
+  drawAnimals(ctx, state);
   drawCreatures(ctx, state);
   if (state.status === 'playing') drawPlayer(ctx, state);
   drawParticles(ctx, fx);

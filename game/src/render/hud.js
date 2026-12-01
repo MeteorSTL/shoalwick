@@ -174,8 +174,8 @@ export function getHudLayout(viewWidth, viewHeight, state) {
   const camp = { x: viewWidth - 258, y: 14, w: 242, h: 78 };
 
   const recipeIds = Object.keys(RECIPES);
-  const craftRowH = recipeIds.length > 7 ? 40 : 48;
-  const craft = { x: 16, y: vitals.y + vitals.h + 10, w: 368, h: 38 + recipeIds.length * craftRowH + 8, rowH: craftRowH, recipeIds };
+  const craftRowH = recipeIds.length > 7 ? 42 : 48;
+  const craft = { x: 16, y: vitals.y + vitals.h + 10, w: 380, h: 38 + recipeIds.length * craftRowH + 8, rowH: craftRowH, recipeIds };
 
   const slots = Array.from({ length: INVENTORY_SLOTS }, (_, i) => ({
     index: i, x: hotbarX + 9 + i * (slotSize + slotGap), y: hotbarY + 9, w: slotSize, h: slotSize,
@@ -413,20 +413,31 @@ function drawCraftDrawer(ctx, state, rect) {
     ctx.fillStyle = '#9BB2BD';
     ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 52, y + (compact ? 24 : 30));
 
-    let cx = rect.x + rect.w - 16;
-    ctx.font = `11px ${FONT_UI}`;
-    for (const [mat, need] of Object.entries(recipe.cost).reverse()) {
-      const have = countItem(state.inventory, mat);
-      const tag = mat === 'mistglass' ? 'Glass' : mat.charAt(0).toUpperCase() + mat.slice(1);
-      const txt = `${tag} ${have}/${need}`;
-      const pw = Math.ceil(ctx.measureText(txt).width) + 12;
-      const px = cx - pw;
-      const py = y + Math.round((bh - 20) * 0.5);
-      rrect(ctx, px, py, pw, 20, 4, have >= need ? 'rgba(30,62,42,0.9)' : 'rgba(66,26,26,0.88)', have >= need ? 'rgba(126,206,140,0.7)' : 'rgba(232,118,108,0.65)', 1);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = have >= need ? '#96F0A6' : '#F5938A';
-      ctx.fillText(txt, px + pw * 0.5, py + 10.5);
-      cx = px - 6;
+    const costList = Object.entries(recipe.cost);
+    const stacked = costList.length >= 3;
+    const pillH = stacked ? 15 : 20;
+    ctx.font = `${stacked ? 10 : 11}px ${FONT_UI}`;
+    const drawPillRow = (entries, py) => {
+      let cx = rect.x + rect.w - 14;
+      for (const [mat, need] of entries.slice().reverse()) {
+        const have = countItem(state.inventory, mat);
+        const tag = mat === 'mistglass' ? 'Glass' : mat.charAt(0).toUpperCase() + mat.slice(1);
+        const txt = `${tag} ${have}/${need}`;
+        const pw = Math.ceil(ctx.measureText(txt).width) + (stacked ? 10 : 12);
+        const px = cx - pw;
+        rrect(ctx, px, py, pw, pillH, 4, have >= need ? 'rgba(30,62,42,0.9)' : 'rgba(66,26,26,0.88)',
+          have >= need ? 'rgba(126,206,140,0.7)' : 'rgba(232,118,108,0.65)', 1);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = have >= need ? '#96F0A6' : '#F5938A';
+        ctx.fillText(txt, px + pw * 0.5, py + pillH * 0.5 + 0.5);
+        cx = px - 5;
+      }
+    };
+    if (stacked) {
+      drawPillRow(costList.slice(0, 2), y + 3);
+      drawPillRow(costList.slice(2), y + 20);
+    } else {
+      drawPillRow(costList, y + Math.round((bh - pillH) * 0.5));
     }
     y += rect.rowH;
   }

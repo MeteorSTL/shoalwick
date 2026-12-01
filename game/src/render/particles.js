@@ -97,6 +97,11 @@ export function ingestEvents(sys, state, camera = null) {
         burst(sys, p.x, p.y - 6, 7, '#89B86A', 12, 36, 2.2, 4, 0.4, 0.7, -20);
         addFloatingText(sys, p.x, p.y - 20, 'FISH SPOILED', '#B5D98C');
         break;
+      case 'boarCharge':
+        burst(sys, ev.x, ev.y, 9, '#C9A87C', 28, 86, 2.2, 4.4, 0.25, 0.5, 25);
+        burst(sys, ev.x, ev.y, 4, '#FFD25E', 18, 54, 1.8, 3.2, 0.2, 0.35);
+        if (camera) addCameraShake(camera, 4);
+        break;
       case 'slam':
         burst(sys, ev.x, ev.y, 11, ev.kind === 'palisade' || ev.kind === 'hut' ? '#C49462' : '#9AA6B2', 32, 98, 2.4, 4.8, 0.28, 0.56, 48);
         if (ev.amount) addFloatingText(sys, ev.x, ev.y - 16, `-${Math.round(ev.amount)}`, '#FF94A8');

@@ -138,6 +138,10 @@ export function playEventSounds(audio, state) {
         break;
       case 'bait': burst(audio, 'bandpass', 1050, 460, 1.5, 0.1, 0.14); break;
       case 'spoil': tone(audio, 'sawtooth', 210, 115, 0.16, 0.1); break;
+      case 'boarCharge':
+        tone(audio, 'sawtooth', 145, 72, 0.18, 0.22);
+        burst(audio, 'bandpass', 420, 220, 1.4, 0.16, 0.2);
+        break;
       case 'slam':
         tone(audio, 'sine', 64, 26, 0.22, 0.32);
         burst(audio, 'bandpass', 540, 160, 1, 0.18, 0.28);

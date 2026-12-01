@@ -274,7 +274,50 @@ function stormScene(seed, view) {
   return d;
 }
 
-const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene };
+/**
+ * Ranch: a clear day-two morning. The keeper stalks a tusk boar until it lowers its head to
+ * charge, drops a snare in its path, and while it thrashes in the rope raises a driftwood pen
+ * beside it and walks it in. The frame lands just after the capture.
+ */
+function ranchScene(seed, view) {
+  const d = settle(createDirector(seed, view));
+  waitUntil(d, at(2, 'day', 0.2));
+  stock(d.state, 'spear', 1);
+  const { state } = d;
+  const nearestBoar = () => state.animals
+    .filter((animal) => animal.kind === 'boar')
+    .sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const boar = nearestBoar();
+    if (!boar) break;
+    for (const [item, count] of Object.entries(RECIPES.snare.cost)) stock(state, item, count);
+    step(d, { actions: [{ type: 'craft', recipe: 'snare' }] });
+    // Close in until the boar winds up, then set the snare between the two of them.
+    for (let tick = 0; tick < 900 && boar.aiState !== 'windup'; tick += 1) {
+      const dx = boar.x - state.player.x;
+      const dy = boar.y - state.player.y;
+      const length = Math.hypot(dx, dy) || 1;
+      step(d, { moveX: dx / length, moveY: dy / length, actions: keepAlive(d) });
+    }
+    if (boar.aiState !== 'windup') continue;
+    const toward = Math.atan2(boar.y - state.player.y, boar.x - state.player.x);
+    step(d, { actions: [{ type: 'build', item: 'snareKit', x: state.player.x + Math.cos(toward) * 30, y: state.player.y + Math.sin(toward) * 30 }] });
+    for (let tick = 0; tick < 60 && !(boar.snaredFor > 0); tick += 1) step(d);
+    if (!(boar.snaredFor > 0)) continue;
+
+    const side = toward + Math.PI / 2;
+    craftAndPlace(d, 'pen', Math.cos(side) * 62, Math.sin(side) * 62);
+    d.recording = true;
+    snapCamera(d.camera, d.state, view.width, view.height);
+    const events = step(d, { actions: [{ type: 'interact', x: boar.x, y: boar.y }] });
+    if (events.some((event) => event.type === 'capture')) break;
+  }
+  record(d, 24);
+  return d;
+}
+
+const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene, ranch: ranchScene };
 
 /** Plays scene `name` with `seed` and draws its last frame onto `ctx` at the logical `view` size. */
 export function renderShot(ctx, view, name, seed) {

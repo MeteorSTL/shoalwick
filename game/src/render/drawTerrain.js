@@ -157,18 +157,34 @@ export function drawWorld(ctx, state, terrainCache) {
     ? state.weather.snowCover
     : (state.weather?.kind === 'snow' ? (state.weather.intensity || 0.8) : 0);
   if (snowCover > 0.02) {
-    const w = state.world.width * state.world.tileSize;
-    const h = state.world.height * state.world.tileSize;
+    const ts = state.world.tileSize;
     ctx.save();
-    ctx.fillStyle = `rgba(218, 236, 248, ${0.24 * snowCover})`;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = `rgba(242, 250, 255, ${0.2 * snowCover})`;
-    for (let i = 0; i < 28; i += 1) {
-      const sx = ((i * 257 + 193) % Math.max(1, w - 240)) + 120;
-      const sy = ((i * 199 + 149) % Math.max(1, h - 220)) + 110;
+    // Crisp winter snow blanket over land tiles only (leaves deep ocean dark!)
+    ctx.fillStyle = `rgba(228, 242, 252, ${0.52 * snowCover})`;
+    for (let row = 0; row < state.world.height; row += 1) {
+      for (let col = 0; col < state.world.width; col += 1) {
+        if (tileKind(state.world, col, row) === 'water') continue;
+        ctx.beginPath();
+        ctx.arc((col + 0.5) * ts, (row + 0.5) * ts, ts * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Brighter wind-swept snowdrifts on inland turf
+    ctx.fillStyle = `rgba(248, 253, 255, ${0.42 * snowCover})`;
+    const w = state.world.width * ts;
+    const h = state.world.height * ts;
+    for (let i = 0; i < 32; i += 1) {
+      const sx = ((i * 257 + 193) % Math.max(1, w - 260)) + 130;
+      const sy = ((i * 199 + 149) % Math.max(1, h - 240)) + 120;
+      if (tileKind(state.world, Math.floor(sx / ts), Math.floor(sy / ts)) !== 'grass') continue;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 34 + (i % 4) * 14, 14 + (i % 3) * 6, (i % 5) * 0.2, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, 30 + (i % 4) * 12, 13 + (i % 3) * 5, (i % 5) * 0.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Warm thawed ground rings around lit fires & lanterns
+    for (const light of state.lights || []) {
+      if (light.kind !== 'campfire' && light.kind !== 'lantern') continue;
+      glow(ctx, light.x, light.y, light.radius * 0.68, `rgba(92, 108, 72, ${0.42 * snowCover})`, 'rgba(92, 108, 72, 0)');
     }
     ctx.restore();
   }

@@ -1,6 +1,7 @@
 // Coastal resources, baits, player structures (including Hut & Snare), and placement previews.
 
 import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
+import { drawPenOccupants } from './drawAnimals.js';
 import { circ, ell, glow, line, miniBar, poly, rrect } from './shapes.js';
 
 function drawWood(ctx, x, y, rem, id) {
@@ -297,8 +298,8 @@ function drawChest(ctx, b) {
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 16, 28, b.health / b.maxHealth, '#E66B4C');
 }
 
-function drawPen(ctx, b) {
-  const r = b.radius || 30;
+function drawPen(ctx, b, elapsed) {
+  const r = b.radius || 34;
   ctx.save();
   ctx.translate(b.x, b.y);
   rrect(ctx, -r, -r * 0.72, r * 2, r * 1.44, 6, 'rgba(92,72,46,0.22)', '#8C6642', 2.4);
@@ -306,6 +307,7 @@ function drawPen(ctx, b) {
     circ(ctx, px, py, 3.2, '#5C3D22', '#26170A', 1);
   }
   ctx.restore();
+  drawPenOccupants(ctx, b, elapsed);
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - r * 0.85, 36, b.health / b.maxHealth, '#E66B4C');
 }
 
@@ -317,7 +319,7 @@ function drawOneBuilding(ctx, b, state, elapsed) {
   else if (b.kind === 'hut') drawHut(ctx, b, state);
   else if (b.kind === 'snare') drawSnare(ctx, b);
   else if (b.kind === 'chest') drawChest(ctx, b);
-  else if (b.kind === 'pen') drawPen(ctx, b);
+  else if (b.kind === 'pen') drawPen(ctx, b, elapsed);
 }
 
 export function drawBuildings(ctx, state) {
