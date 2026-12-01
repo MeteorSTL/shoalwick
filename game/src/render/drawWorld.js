@@ -253,6 +253,26 @@ export function createTerrainCache(world, seed = 1) {
 export function drawWorld(ctx, state, terrainCache) {
   ctx.drawImage(terrainCache.canvas, 0, 0);
 
+  // Subtle snow accumulation veil across the island during snow weather (melted around warm lights)
+  if (state.weather?.kind === 'snow') {
+    const w = state.world.width * state.world.tileSize;
+    const h = state.world.height * state.world.tileSize;
+    const weight = Math.max(0.45, state.weather.intensity || 0.8);
+    ctx.save();
+    ctx.fillStyle = `rgba(216, 234, 246, ${0.22 * weight})`;
+    ctx.fillRect(0, 0, w, h);
+    // Soft snowdrift highlights scattered across land
+    ctx.fillStyle = `rgba(240, 249, 255, ${0.18 * weight})`;
+    for (let i = 0; i < 28; i += 1) {
+      const sx = ((i * 257 + 193) % Math.max(1, w - 240)) + 120;
+      const sy = ((i * 199 + 149) % Math.max(1, h - 220)) + 110;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 34 + (i % 4) * 14, 14 + (i % 3) * 6, (i % 5) * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Live gentle coastal surf foam along shoreline tiles
   const t = state.time.elapsed;
   ctx.save();
@@ -878,6 +898,124 @@ function drawDryingRack(ctx, b, elapsed) {
   }
 }
 
+function drawHut(ctx, b, state) {
+  const snow = state.weather?.kind === 'snow';
+  const p = state.player;
+  const inside = Math.hypot(p.x - b.x, p.y - b.y) < (b.radius || 32) + 14;
+
+  ctx.save();
+  ctx.translate(b.x, b.y);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 14, 18, 0.44)';
+  ctx.beginPath();
+  ctx.ellipse(2, 14, 30, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sheltered warm plank floor visible inside hut
+  ctx.fillStyle = '#3D2B1D';
+  ctx.strokeStyle = '#24180E';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(-22, -10, 44, 24, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm interior hearth tint when player shelters inside
+  if (inside) {
+    ctx.fillStyle = 'rgba(255, 188, 92, 0.16)';
+    ctx.fillRect(-19, -8, 38, 20);
+  }
+
+  // Timber walls & open south doorway
+  ctx.fillStyle = '#6E4C2F';
+  ctx.fillRect(-23, -8, 5, 22);
+  ctx.fillRect(18, -8, 5, 22);
+  ctx.fillStyle = '#20150D';
+  ctx.fillRect(-7, 4, 14, 11);
+
+  // Pitched driftwood & reed roof (fades softly when player steps inside)
+  ctx.globalAlpha = inside ? 0.42 : 1;
+  ctx.fillStyle = '#8F6A44';
+  ctx.strokeStyle = '#382414';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-28, 3);
+  ctx.lineTo(-22, -16);
+  ctx.lineTo(0, -24);
+  ctx.lineTo(22, -16);
+  ctx.lineTo(28, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Thatched reed roof slopes
+  ctx.fillStyle = snow ? '#CFE2EE' : '#B59D69';
+  ctx.beginPath();
+  ctx.moveTo(-25, 0);
+  ctx.lineTo(-19, -14);
+  ctx.lineTo(0, -21);
+  ctx.lineTo(19, -14);
+  ctx.lineTo(25, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ridge beam & plank lines
+  ctx.strokeStyle = snow ? '#8FAAC0' : '#6E5530';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -22);
+  ctx.lineTo(0, 1);
+  ctx.moveTo(-14, -10);
+  ctx.lineTo(14, -10);
+  ctx.moveTo(-20, -4);
+  ctx.lineTo(20, -4);
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (b.health < b.maxHealth) {
+    drawMiniBar(ctx, b.x, b.y - 30, 38, b.health / b.maxHealth, '#E66B4C');
+  }
+}
+
+function drawSnare(ctx, b) {
+  const sprung = Boolean(b.triggered || b.sprung || b.cooldown > 0);
+  ctx.save();
+  ctx.translate(b.x, b.y);
+
+  ctx.fillStyle = 'rgba(10, 16, 18, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 13, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Coiled hemp snare rope & brass teeth ring
+  ctx.strokeStyle = sprung ? '#8A7858' : '#D4B982';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, sprung ? 7 : 11, sprung ? 5 : 7.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#B88B4A';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, sprung ? 4.5 : 7, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Four corner anchor stakes
+  ctx.fillStyle = '#5C3D22';
+  for (const [px, py] of [[-9, -5], [9, -5], [-9, 5], [9, 5]]) {
+    ctx.beginPath();
+    ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  if (b.health < b.maxHealth) {
+    drawMiniBar(ctx, b.x, b.y - 14, 24, b.health / b.maxHealth, '#E66B4C');
+  }
+}
+
 export function drawBuildings(ctx, state) {
   const elapsed = state.time.elapsed;
   const maxHit = VISUAL_TIMING.hit || 0.18;
@@ -900,6 +1038,12 @@ export function drawBuildings(ctx, state) {
         break;
       case 'dryingRack':
         drawDryingRack(ctx, b, elapsed);
+        break;
+      case 'hut':
+        drawHut(ctx, b, state);
+        break;
+      case 'snare':
+        drawSnare(ctx, b);
         break;
       default:
         break;
@@ -951,6 +1095,8 @@ export function drawBuildPreview(ctx, state, preview) {
   else if (preview.kind === 'palisade') drawPalisade(ctx, ghost);
   else if (preview.kind === 'lantern') drawLanternPost(ctx, ghost, state.time.elapsed);
   else if (preview.kind === 'dryingRack') drawDryingRack(ctx, ghost, state.time.elapsed);
+  else if (preview.kind === 'hut') drawHut(ctx, ghost, state);
+  else if (preview.kind === 'snare') drawSnare(ctx, ghost);
   ctx.restore();
 }
 
@@ -1013,21 +1159,21 @@ export function drawPlayer(ctx, state) {
     ctx.rotate(aimAngle);
     ctx.translate(thrust, 0);
 
-    // Thick weathered driftwood shaft
+    // Thick weathered driftwood shaft (longer reach silhouette)
     ctx.strokeStyle = '#754F2C';
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-14, 0);
-    ctx.lineTo(18, 0);
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(24, 0);
     ctx.stroke();
 
     // Rope binding near tip
     ctx.strokeStyle = '#D4B888';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(12, -1.2);
-    ctx.lineTo(15, 1.2);
+    ctx.moveTo(18, -1.2);
+    ctx.lineTo(21, 1.2);
     ctx.stroke();
 
     // Glinting barbed steel spearhead
@@ -1035,10 +1181,10 @@ export function drawPlayer(ctx, state) {
     ctx.strokeStyle = '#243542';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(27, 0);
-    ctx.lineTo(16, -4.6);
-    ctx.lineTo(18.5, 0);
-    ctx.lineTo(16, 4.6);
+    ctx.moveTo(33, 0);
+    ctx.lineTo(22, -4.8);
+    ctx.lineTo(24.5, 0);
+    ctx.lineTo(22, 4.8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();

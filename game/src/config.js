@@ -90,6 +90,8 @@ export const WARMTH = {
   max: 100,
   ambientRate: { day: 1.6, dusk: -0.45, night: -1.55, dawn: 0.65 },
   rainCooling: 1.7,
+  snowCooling: 3.0,
+  shelterRate: 2.8,
   sourceRate: { campfire: 4.8, lantern: 3.3, torch: 1.25 },
   damagePerSecond: 2.4,
 };
@@ -111,6 +113,8 @@ export const ITEMS = {
   palisadeKit: { label: 'Palisade Kit', stack: 6, building: 'palisade' },
   lanternKit: { label: 'Lantern Kit', stack: 4, building: 'lantern' },
   dryingRackKit: { label: 'Drying Rack Kit', stack: 4, building: 'dryingRack' },
+  hutKit: { label: 'Driftwood Hut Kit', stack: 2, building: 'hut' },
+  snareKit: { label: 'Snare Kit', stack: 5, building: 'snare' },
 };
 
 export const RECIPES = {
@@ -120,6 +124,8 @@ export const RECIPES = {
   palisade: { label: 'Palisade', cost: { wood: 2 }, item: 'palisadeKit' },
   lantern: { label: 'Lantern Post', cost: { stone: 2, mistglass: 1 }, item: 'lanternKit' },
   dryingRack: { label: 'Drying Rack', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
+  hut: { label: 'Driftwood Hut', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
+  snare: { label: 'Snare', cost: { wood: 1, reed: 2 }, item: 'snareKit' },
 };
 
 export const RESOURCES = {
@@ -136,6 +142,8 @@ export const BUILDINGS = {
   palisade: { radius: 17, health: 110 },
   lantern: { radius: 14, health: 100, light: 132, fuel: 100, maxFuel: 195, woodFuel: 65 },
   dryingRack: { radius: 19, health: 70 },
+  hut: { radius: 33, health: 170, shelterRadius: 26 },
+  snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
 };
 
 export const CREATURES = {
@@ -145,7 +153,9 @@ export const CREATURES = {
 
 export const COMBAT = {
   unarmedReach: 45,
-  spearReach: 85,
+  spearReach: 120,
+  unarmedArc: Math.PI * 0.29,
+  spearArc: Math.PI * 0.19,
   unarmedDamage: 12,
   spearDamage: 30,
   cooldown: 0.38,
@@ -156,5 +166,8 @@ export const WEATHER = {
   rainBurnRate: 1.35,
   rainChance: 0.27,
   fogChance: 0.23,
-  intensity: { clear: 0, fog: 0.55, rain: 0.75 },
+  snowChance: 0.20,
+  snowBuildSeconds: 26,
+  snowMeltSeconds: 35,
+  intensity: { clear: 0, fog: 0.55, rain: 0.75, snow: 0.85 },
 };

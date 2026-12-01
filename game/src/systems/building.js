@@ -30,7 +30,9 @@ export function placeBuilding(state, item, x, y) {
   const kind = ITEMS[item].building;
   const { radius, health, fuel = 0, maxFuel = 0 } = BUILDINGS[kind];
   removeItem(state.inventory, item);
-  state.buildings.push({ id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 });
+  const building = { id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 };
+  if (kind === 'snare') building.armed = true;
+  state.buildings.push(building);
   state.events.push({ type: 'build', kind, x, y });
   return null;
 }
@@ -40,6 +42,13 @@ export function useBuilding(state, building) {
   const item = selectedItem(inventory);
   const { kind, x, y } = building;
   const config = BUILDINGS[kind];
+  if (kind === 'snare') {
+    if (building.armed) return 'snareArmed';
+    if (state.creatures.some((target) => overlaps(building, target.x, target.y, target.radius))) return 'snareBusy';
+    building.armed = true;
+    state.events.push({ type: 'rearm', id: building.id, x, y });
+    return null;
+  }
   if (kind === 'dryingRack') {
     if (item !== 'fish') return 'selectFish';
     return prepareFish(state, building, 'driedFish');
@@ -92,5 +101,19 @@ export function damageBuilding(state, building, amount) {
   building.hitTimer = VISUAL_TIMING.hit;
   if (building.health > 0) return;
   state.buildings.splice(state.buildings.indexOf(building), 1);
+  if (state.player.shelterId === building.id) state.player.shelterId = null;
   state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
+}
+
+export function updateSnared(state, target) {
+  if (target.snaredFor > 0) {
+    target.snaredFor = Math.max(0, target.snaredFor - STEP);
+    if (target.snaredFor > 0) return true;
+  }
+  const trap = state.buildings.find((entry) => entry.armed && overlaps(entry, target.x, target.y, target.radius));
+  if (!trap) return false;
+  trap.armed = false;
+  target.snaredFor = BUILDINGS.snare.holdSeconds;
+  state.events.push({ type: 'snare', id: trap.id, targetId: target.id, kind: target.kind, x: trap.x, y: trap.y });
+  return true;
 }

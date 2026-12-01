@@ -175,6 +175,16 @@ export function playEventSounds(audio, state) {
       case 'gather':
         playGatherSound(audio, ev.item);
         break;
+      case 'swing':
+      case 'strike':
+        playNoiseBurst(audio, { freq: 1500, freqEnd: 420, q: 1.4, duration: 0.1, gain: 0.14 });
+        break;
+      case 'snared':
+      case 'snare':
+      case 'trap':
+        playTone(audio, { type: 'triangle', freqStart: 780, freqEnd: 240, duration: 0.14, gain: 0.22 });
+        playNoiseBurst(audio, { freq: 1800, freqEnd: 600, q: 2.2, duration: 0.1, gain: 0.2 });
+        break;
       case 'hit':
         playTone(audio, { type: 'sine', freqStart: 170, freqEnd: 52, duration: 0.12, gain: 0.28 });
         playNoiseBurst(audio, { freq: 1400, freqEnd: 420, q: 1.1, duration: 0.1, gain: 0.2 });
@@ -255,7 +265,11 @@ export function updateAmbience(audio, state, dt = 1 / 60) {
   const now = audio.ctx.currentTime;
 
   const weatherIntensity = Number.isFinite(state.weather?.intensity) ? state.weather.intensity : 0.75;
-  const targetRain = state.weather?.kind === 'rain' ? 0.16 * Math.max(0.25, weatherIntensity) : 0;
+  const targetRain = state.weather?.kind === 'rain'
+    ? 0.16 * Math.max(0.25, weatherIntensity)
+    : state.weather?.kind === 'snow'
+      ? 0.08 * Math.max(0.25, weatherIntensity)
+      : 0;
   audio.rainGain.gain.setTargetAtTime(targetRain, now, 0.35);
 
   const isDark = state.time.phase === 'night' || state.time.phase === 'dusk';

@@ -284,19 +284,58 @@ export function drawWeather(ctx, state, viewWidth, viewHeight) {
     return;
   }
 
-  if (kind === 'fog') {
-    // Extra subtle drifting foreground mist clouds
+  if (kind === 'snow') {
     ctx.save();
-    for (let i = 0; i < 4; i += 1) {
-      const x = ((t * (18 + i * 5) + i * 360) % (viewWidth + 500)) - 250;
-      const y = 90 + i * (viewHeight * 0.24);
-      const grad = ctx.createRadialGradient(x, y, 14, x, y, 240);
-      grad.addColorStop(0, `rgba(166, 206, 212, ${0.11 * weight})`);
-      grad.addColorStop(0.6, `rgba(130, 178, 186, ${0.05 * weight})`);
+    // Crisp frosty coastal winter air wash
+    ctx.fillStyle = `rgba(186, 218, 240, ${0.1 * weight})`;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    // Two-layer drifting coastal snowflakes (slanted wind + gentle sway)
+    const flakeCount = Math.round(62 + 48 * weight);
+    for (let i = 0; i < flakeCount; i += 1) {
+      const seed = (i * 2311 + 7919) % 10000;
+      const depth = i % 3 === 0 ? 1.55 : 0.9;
+      const speedY = (48 + (seed % 45)) * depth;
+      const driftX = -28 * depth + Math.sin(t * 1.6 + seed) * 16;
+      const x = ((seed * 1.43 + t * driftX) % (viewWidth + 80) + (viewWidth + 80)) % (viewWidth + 80) - 40;
+      const y = ((seed * 1.91 + t * speedY) % (viewHeight + 60)) - 30;
+      const r = depth > 1 ? 2.6 : 1.5;
+      ctx.fillStyle = depth > 1 ? 'rgba(242, 250, 255, 0.85)' : 'rgba(218, 238, 252, 0.58)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Frosty icy corner vignette when warmth drops low
+    if (typeof state.player?.warmth === 'number' && state.player.warmth < 55) {
+      const cold = Math.min(1, (55 - state.player.warmth) / 55);
+      const rad = Math.max(viewWidth, viewHeight) * 0.68;
+      const fGrad = ctx.createRadialGradient(viewWidth * 0.5, viewHeight * 0.5, rad * 0.48, viewWidth * 0.5, viewHeight * 0.5, rad);
+      fGrad.addColorStop(0, 'rgba(140, 210, 245, 0)');
+      fGrad.addColorStop(1, `rgba(120, 198, 238, ${0.34 * cold})`);
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (kind === 'fog') {
+    // Unmistakable coastal sea-fog veil + drifting foreground mist banks
+    ctx.save();
+    ctx.fillStyle = `rgba(148, 192, 198, ${0.15 * weight})`;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    for (let i = 0; i < 6; i += 1) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const x = ((t * (18 + i * 5) * dir + i * 280) % (viewWidth + 520) + (viewWidth + 520)) % (viewWidth + 520) - 260;
+      const y = 70 + i * (viewHeight * 0.17);
+      const grad = ctx.createRadialGradient(x, y, 16, x, y, 250);
+      grad.addColorStop(0, `rgba(182, 220, 224, ${0.2 * weight})`);
+      grad.addColorStop(0.55, `rgba(136, 184, 192, ${0.1 * weight})`);
       grad.addColorStop(1, 'rgba(110, 158, 166, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(x, y, 240, 0, Math.PI * 2);
+      ctx.arc(x, y, 250, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

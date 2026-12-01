@@ -3,10 +3,10 @@ import { normalizeSeed } from './rng.js';
 import { generateTerrain } from './world/terrain.js';
 import { gatherResource, generateResources, regrowResources } from './world/resources.js';
 import { advanceTime, createFog, createTime } from './world/daynight.js';
-import { createWeather, updateWeather } from './world/weather.js';
+import { createWeather, updateSnowCover, updateWeather } from './world/weather.js';
 import { createPlayer, updatePlayer } from './entities/player.js';
 import { disperseCreatures, spawnNightCreatures, updateCreatures } from './entities/creatures.js';
-import { attackCreature } from './systems/combat.js';
+import { attackDirection } from './systems/combat.js';
 import { createInventory, selectedItem, selectSlot, updateSpoilage } from './systems/inventory.js';
 import { craft } from './systems/crafting.js';
 import { burnFuel, placeBuilding, updateLights, useBuilding } from './systems/building.js';
@@ -39,6 +39,7 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
 
   const changed = advanceTime(state);
   if (changed && state.time.phase === 'day') updateWeather(state);
+  updateSnowCover(state.weather);
   updateSpoilage(state);
   expireBait(state);
   regrowResources(state);
@@ -55,6 +56,7 @@ function applyAction(state, action) {
   switch (action.type) {
     case 'select': return selectSlot(state.inventory, action.slot) ? null : 'invalidSlot';
     case 'interact': return interact(state, action.x, action.y);
+    case 'attack': return attackDirection(state, action.x, action.y);
     case 'craft': return craft(state, action.recipe);
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
     case 'eat': return eat(state);
@@ -67,7 +69,7 @@ function applyAction(state, action) {
 function interact(state, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
   const creature = nearestTarget(state.creatures, x, y);
-  if (creature) return attackCreature(state, creature);
+  if (creature) return attackDirection(state, x, y);
   const resource = nearestTarget(state.resources, x, y);
   const building = nearestTarget(state.buildings, x, y);
   const target = resource && (!building || targetDistance(resource, x, y) < targetDistance(building, x, y)) ? resource : building;

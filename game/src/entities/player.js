@@ -1,11 +1,11 @@
-import { STEP, SURVIVOR, WARMTH } from '../config.js';
+import { BUILDINGS, STEP, SURVIVOR, WARMTH } from '../config.js';
 import { overlaps } from '../systems/building.js';
 import { isWalkable } from '../world/terrain.js';
 
 export function createPlayer({ x, y }) {
   return {
     x, y, radius: SURVIVOR.radius, facingX: 0, facingY: 1, moving: false,
-    vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null,
+    vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null, swingAngle: Math.PI / 2, shelterId: null,
     health: SURVIVOR.maxHealth, hunger: SURVIVOR.maxHunger, warmth: WARMTH.max, maxWarmth: WARMTH.max,
     hurtFor: 0, attackCooldown: 0, torchFuel: 0,
   };
@@ -50,5 +50,9 @@ export function moveBody(state, body, dx, dy) {
 
 function canMoveTo(state, body, x, y) {
   return isWalkable(state.world, x, y, body.radius) &&
-    !state.buildings.some((building) => overlaps(building, x, y, body.radius));
+    !state.buildings.some((building) => {
+      const spec = BUILDINGS[building.kind];
+      if (spec.passable || (spec.shelterRadius && body === state.player)) return false;
+      return overlaps(building, x, y, body.radius);
+    });
 }

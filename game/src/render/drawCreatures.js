@@ -259,6 +259,22 @@ function drawCreatureHealthBar(ctx, c) {
   ctx.fillRect(c.x - w * 0.5, c.y - yOffset, w * ratio, 4);
 }
 
+function drawSnareWrap(ctx, c, elapsed) {
+  const snared = (c.snaredFor || c.rootedFor || c.trappedFor || 0) > 0;
+  if (!snared) return;
+  const r = (c.radius || 12) * 1.25;
+  const shake = Math.sin(elapsed * 26 + c.id) * 1.5;
+  ctx.save();
+  ctx.translate(c.x + shake, c.y);
+  ctx.strokeStyle = '#E5C67E';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, r, r * 0.65, 0.3, 0, Math.PI * 2);
+  ctx.ellipse(0, 2, r, r * 0.65, -0.35, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawCreatures(ctx, state) {
   const elapsed = state.time.elapsed;
   for (const c of state.creatures) {
@@ -268,6 +284,7 @@ export function drawCreatures(ctx, state) {
     } else {
       drawMistling(ctx, c, angle, elapsed);
     }
+    drawSnareWrap(ctx, c, elapsed);
     drawCreatureHealthBar(ctx, c);
   }
 }

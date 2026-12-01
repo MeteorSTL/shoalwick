@@ -94,12 +94,26 @@ export function ingestEvents(sys, state, camera = null) {
         addFloatingText(sys, ev.x, ev.y - 12, `+${count} ${label}`, '#FFF2C2');
         break;
       }
+      case 'swing':
+      case 'strike': {
+        const angle = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(state.player.facingY || 0, state.player.facingX || 1);
+        const rad = ev.kind === 'spear' ? 54 : 32;
+        addSlashArc(sys, state.player.x, state.player.y, angle, rad, '#EAF7FC');
+        break;
+      }
+      case 'snared':
+      case 'snare':
+      case 'trap': {
+        spawnBurst(sys, ev.x, ev.y, 10, '#E5C67E', 24, 72, 2, 3.8, 0.25, 0.5, 0);
+        addFloatingText(sys, ev.x, ev.y - 16, 'SNARED!', '#FFE08A');
+        break;
+      }
       case 'hit': {
         const isLurker = ev.kind === 'lurker';
         const sparkColor = isLurker ? '#FF6B93' : '#8CF5EA';
         spawnBurst(sys, ev.x, ev.y, 10, sparkColor, 36, 98, 2, 4.2, 0.2, 0.45, 0);
         const angle = Math.atan2(ev.y - state.player.y, ev.x - state.player.x);
-        addSlashArc(sys, state.player.x, state.player.y, angle, 36, '#F2FAFC');
+        addSlashArc(sys, state.player.x, state.player.y, angle, 48, '#F2FAFC');
         if (ev.damage) {
           addFloatingText(sys, ev.x, ev.y - 16, `-${ev.damage}`, '#FFD580');
         }
@@ -209,6 +223,22 @@ export function ingestEvents(sys, state, camera = null) {
 }
 
 export function updateParticles(sys, state, dt) {
+  // Subtle snow footprints behind the walking keeper during snow weather
+  if (state.weather?.kind === 'snow' && state.player.moving && pseudoRand(sys) < dt * 8) {
+    pushParticle(sys, {
+      x: state.player.x + (pseudoRand(sys) - 0.5) * 6,
+      y: state.player.y + 10,
+      vx: 0,
+      vy: 0,
+      gravity: 0,
+      size: 2.8,
+      color: 'rgba(130, 162, 186, 0.45)',
+      age: 0,
+      life: 1.8,
+      kind: 'dot',
+    });
+  }
+
   // Ambient campfire embers & rain steam puffs
   for (const b of state.buildings) {
     if (b.kind === 'campfire' && b.fuel > 0) {

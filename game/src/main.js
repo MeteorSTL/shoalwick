@@ -4,13 +4,13 @@
 import { DEFAULT_SEED, STEP } from './config.js';
 import { createState, stepSimulation } from './simulation.js';
 import { createInput, drainInput, readMovement } from './input.js';
+import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
 import { collectActions, createControls } from './controls.js';
+import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
 import { createSceneCache, drawScene } from './render/scene.js';
-import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
-import { renderShot } from './shots.js';
-import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
+// shots.js (the screenshot scenes) is loaded on demand below: players never download it.
 
 /** The logical canvas: every layout, HUD and screenshot is laid out at this size, then scaled to fit. */
 const VIEW = { width: 1280, height: 720 };
@@ -165,6 +165,7 @@ for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () 
 const game = { screen: 'title', clock: 0, accumulator: 0, seed: DEFAULT_SEED, overAt: 0, pending: [], run: null };
 
 if (shot) {
+  const { renderShot } = await import('./shots.js');
   renderShot(ctx, VIEW, shot, Number(params.get('seed')) || DEFAULT_SEED);
   document.title = `SHOALWICK · ${shot}`;
 } else {

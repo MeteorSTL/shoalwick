@@ -1,8 +1,8 @@
-import { BAIT, CREATURES, STEP, WAVE } from '../config.js';
+import { BAIT, BUILDINGS, CREATURES, STEP, WAVE } from '../config.js';
 import { createRng } from '../rng.js';
 import { dropMistglass } from '../world/resources.js';
 import { isWalkable, tileCenter } from '../world/terrain.js';
-import { damageBuilding, overlaps } from '../systems/building.js';
+import { damageBuilding, overlaps, updateSnared } from '../systems/building.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
 
@@ -41,7 +41,7 @@ export function spawnNightCreatures(state) {
       id: state.nextId++, kind, ...point, radius, health, maxHealth: health,
       vx: 0, vy: 0, angle: Math.atan2(player.y - point.y, player.x - point.x),
       aiState: 'chase', attackCooldown: 0, fleeing: false, hitTimer: 0,
-      slamTargetId: null, tellTimer: 0, hissCooldown: 0,
+      slamTargetId: null, tellTimer: 0, hissCooldown: 0, snaredFor: 0,
     });
   }
 }
@@ -61,7 +61,13 @@ export function updateCreatures(state) {
     creature.attackCooldown = Math.max(0, creature.attackCooldown - STEP);
     creature.hitTimer = Math.max(0, (creature.hitTimer ?? 0) - STEP);
     creature.hissCooldown = Math.max(0, (creature.hissCooldown ?? 0) - STEP);
-    updateCreature(state, creature, playerLit);
+    if (updateSnared(state, creature)) {
+      resetSlam(creature);
+      creature.fleeing = false;
+      creature.aiState = 'snared';
+    } else {
+      updateCreature(state, creature, playerLit);
+    }
     creature.vx = (creature.x - x) / STEP;
     creature.vy = (creature.y - y) / STEP;
   }
@@ -92,7 +98,7 @@ function updateCreature(state, creature, playerLit) {
   const dy = state.player.y - creature.y;
   const distance = Math.hypot(dx, dy);
   const contact = creature.radius + state.player.radius + 5;
-  if (distance <= contact && !playerLit) {
+  if (distance <= contact && !playerLit && state.player.shelterId === null) {
     resetSlam(creature);
     creature.aiState = 'attack';
     if (distance > 0) creature.angle = Math.atan2(dy, dx);
@@ -106,7 +112,8 @@ function updateCreature(state, creature, playerLit) {
   if (creature.kind === 'lurker') {
     const nextX = creature.x + dx / (distance || 1) * 7;
     const nextY = creature.y + dy / (distance || 1) * 7;
-    const blocker = state.buildings.find((entry) => overlaps(entry, nextX, nextY, creature.radius));
+    const blocker = state.buildings.find((entry) =>
+      !BUILDINGS[entry.kind].passable && overlaps(entry, nextX, nextY, creature.radius));
     if (blocker && !closestLight(state, blocker)) {
       windUpSlam(state, creature, blocker, tuning);
       return;

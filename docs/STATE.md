@@ -77,3 +77,25 @@ Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. 
 | `damage`, `death`, `actionFailed` | `{amount, cause}`, `{cause}`, `{action, reason}` |
 
 For a reproducible first night, build and refuel during dusk (starting at tick 3120). The wave spawns near the fog front at 64% of dusk (tick 3581 on day one) and disperses at dawn (tick 6240). An active light's radius is available in `state.lights`.
+
+## Wave A
+
+| Feature | Simulation contract |
+| --- | --- |
+| Directional attack | `{type:'attack', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space is valid and uses the cooldown. The nearest target in the arc takes the hit. Base reach is 45 px or 120 px with a selected spear. `player.swingAngle` is the swing direction in radians and persists for `swingTimer`. |
+| Driftwood Hut | Recipe `hut` yields `hutKit`. The keeper walks through the hut footprint and receives warmth and precipitation shelter in its inner area. `player.shelterId` is the hut ID inside that area, or `null`. Creatures collide with huts, and Lurkers can batter them. |
+| Snow | `weather.kind` may be `snow`. `weather.intensity` is the snowfall weight and `weather.snowCover` accumulates and melts from 0–1. `weatherKindForDay(seed,day)` in `world/weather.js` previews a day's weather for screenshot staging. |
+| Snare | Recipe `snare` yields `snareKit`. A snare is passable, uses `building.armed`, and restrains one creature for four seconds. Read the creature's `snaredFor` and `aiState === 'snared'`. Click an empty spent snare to rearm. |
+
+`swing` supplies `{x, y, angle, reach, kind}` for hit and missed swings; `hit` and `kill` keep their existing meaning. `snare` supplies `{id, targetId, kind, x, y}`; `rearm` supplies `{id, x, y}`. `weather` emits `kind: 'snow'` on entering a snowy day. Position-specific precipitation effects can check `player.shelterId`.
+
+## Wave B
+
+| Feature | Simulation contract |
+| --- | --- |
+| Sea Chest | Recipe `chest` yields `chestKit`. A chest has `storage.slots` (12 slots, same shapes as the hotbar). `interact` emits `chestOpen {id,x,y}`. `reachableChest(state,id)` in `systems/storage.js` returns a chest usable at the keeper's current position. |
+| Transfer | `{type:'transfer', id, direction:'deposit' or 'withdraw', slot, count}`. Slot is the source index. Count defaults to 1. Transfers are all-or-nothing and preserve per-fish expiry. A successful action emits `transfer {id,direction,item,count,x,y}`. |
+| Free wildlife | `state.animals[]` holds `{id,kind,x,y,radius,angle,health,maxHealth,aiState,snaredFor,hitTimer}`. Kinds are `chicken`, `boar` and `goat`. States are `wander`, `flee` and `snared`. They are eligible targets for directional attacks. Loose loot appears in `state.resources` with `loose:true` and its item ID as `kind`. |
+| Stock Pen | Recipe `pen` yields `penKit`. A pen has `animals` (captives, with `id`, `kind` and `nextProduceAt`) and `products` (item counts). It can hold three captives. Click a snared animal, or send `{type:'capture',targetId,penId?}`, to put it in a nearby pen. Click the pen to collect products. |
+
+`capture` emits `{id,penId,kind,x,y}`; `produce` emits `{id,item,count,x,y}`. Chickens lay `egg`, boars yield `meat`, and goats yield `wool`. Wild animals also drop loot when hunted. Select raw meat and click a lit fire to make `cookedMeat`.

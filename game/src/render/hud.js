@@ -10,10 +10,14 @@ const FONT_UI = 'bold "Trebuchet MS", "Segoe UI", sans-serif';
 const RECIPE_HINTS = {
   campfire: 'Light + Cook',
   torch: 'Mobile Light',
-  spear: 'Hunt + Defend',
+  spear: 'Long-Reach Strike',
   palisade: 'Blocks Lurkers',
   lantern: 'Wide Safe Light',
   dryingRack: 'Dries Raw Fish',
+  hut: 'Shelter + Warmth',
+  snare: 'Roots Threats',
+  chest: 'Stores Supplies',
+  pen: 'Houses Livestock',
 };
 
 export function drawBrassPanel(ctx, x, y, w, h, radius = 8) {
@@ -322,6 +326,68 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       ctx.fill();
       break;
     }
+    case 'hutKit':
+    case 'hut': {
+      ctx.fillStyle = '#6E4C2F';
+      ctx.fillRect(-8, -1, 16, 10);
+      ctx.fillStyle = '#20150D';
+      ctx.fillRect(-3, 2, 6, 7);
+      ctx.fillStyle = '#B59D69';
+      ctx.strokeStyle = '#382414';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-11, 0);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(11, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'snareKit':
+    case 'snare': {
+      ctx.strokeStyle = '#D4B982';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 9.5, 6.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#B88B4A';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 1, 5.5, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case 'chestKit':
+    case 'chest': {
+      ctx.fillStyle = '#7A5230';
+      ctx.strokeStyle = '#2E1D0E';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-9, -6, 18, 13, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#D9B15E';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(9, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#F2CE74';
+      ctx.fillRect(-2, -2, 4, 4);
+      break;
+    }
+    case 'penKit':
+    case 'pen': {
+      ctx.strokeStyle = '#8C6642';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-9, -7, 18, 14);
+      ctx.fillStyle = '#5C3D22';
+      for (const [x, y] of [[-9, -7], [9, -7], [-9, 7], [9, 7]]) {
+        ctx.fillRect(x - 1.8, y - 1.8, 3.6, 3.6);
+      }
+      break;
+    }
     default:
       break;
   }
@@ -344,9 +410,9 @@ export function getHudLayout(viewWidth, viewHeight, state) {
 
   const recipeIds = Object.keys(RECIPES);
   const craftW = 368;
-  const craftRowH = 50;
-  const craftH = 40 + recipeIds.length * craftRowH + 10;
-  const craft = { x: 16, y: vitals.y + vitals.h + 12, w: craftW, h: craftH, rowH: craftRowH, recipeIds };
+  const craftRowH = recipeIds.length > 7 ? 40 : 48;
+  const craftH = 38 + recipeIds.length * craftRowH + 8;
+  const craft = { x: 16, y: vitals.y + vitals.h + 10, w: craftW, h: craftH, rowH: craftRowH, recipeIds };
 
   const slots = [];
   for (let i = 0; i < INVENTORY_SLOTS; i += 1) {
@@ -517,7 +583,7 @@ function drawClockPanel(ctx, state, rect) {
   // Weather badge pill
   const pillX = rect.x + 62;
   const pillY = rect.y + 40;
-  const wColor = weather === 'RAIN' ? '#6CC4E0' : weather === 'FOG' ? '#7FE0D4' : '#E8C574';
+  const wColor = weather === 'SNOW' ? '#D9F2FF' : weather === 'RAIN' ? '#6CC4E0' : weather === 'FOG' ? '#7FE0D4' : '#E8C574';
   ctx.font = `11px ${FONT_UI}`;
   ctx.fillStyle = wColor;
   ctx.fillText(`WEATHER: ${weather}`, pillX, pillY);
@@ -718,14 +784,15 @@ function drawCraftDrawer(ctx, state, rect) {
     drawItemIcon(ctx, recipe.item, rect.x + 30, rowY + boxH * 0.5, 25);
 
     // Left text column (recipe name + role subtitle, generously separated from right pills)
-    ctx.font = `13px ${FONT_UI}`;
+    const compact = rect.rowH <= 42;
+    ctx.font = `${compact ? 12 : 13}px ${FONT_UI}`;
     ctx.fillStyle = affordable ? '#FFF5DC' : '#9AAAB5';
     ctx.textAlign = 'left';
-    ctx.fillText(recipe.label, rect.x + 52, rowY + 15);
+    ctx.fillText(recipe.label, rect.x + 52, rowY + (compact ? 12 : 15));
 
-    ctx.font = `11px ${FONT_UI}`;
+    ctx.font = `${compact ? 10 : 11}px ${FONT_UI}`;
     ctx.fillStyle = '#9BB2BD';
-    ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 52, rowY + 31);
+    ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 52, rowY + (compact ? 25 : 31));
 
     // Right-aligned compact ingredient badges
     let cx = rect.x + rect.w - 16;

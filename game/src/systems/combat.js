@@ -3,23 +3,43 @@ import { moveBody } from '../entities/player.js';
 import { dropMistglass } from '../world/resources.js';
 import { selectedItem } from './inventory.js';
 
-export function attackCreature(state, creature) {
+export function attackDirection(state, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
   const { player, inventory } = state;
-  const spear = selectedItem(inventory) === 'spear';
-  const x = creature.x - player.x;
-  const y = creature.y - player.y;
-  const distance = Math.hypot(x, y);
-  if (distance > (spear ? COMBAT.spearReach : COMBAT.unarmedReach) + creature.radius) return 'outOfReach';
   if (player.attackCooldown > 0) return 'attackCooldown';
 
+  const spear = selectedItem(inventory) === 'spear';
+  const reach = spear ? COMBAT.spearReach : COMBAT.unarmedReach;
+  const cosine = Math.cos(spear ? COMBAT.spearArc : COMBAT.unarmedArc);
+  const dx = x - player.x;
+  const dy = y - player.y;
+  const angle = dx || dy ? Math.atan2(dy, dx) : Math.atan2(player.facingY, player.facingX);
   player.attackCooldown = COMBAT.cooldown;
   player.swingTimer = VISUAL_TIMING.swing;
   player.swingKind = spear ? 'spear' : 'unarmed';
-  if (distance > 0) {
-    player.facingX = x / distance;
-    player.facingY = y / distance;
+  player.swingAngle = angle;
+  player.facingX = Math.cos(angle);
+  player.facingY = Math.sin(angle);
+  state.events.push({ type: 'swing', x: player.x, y: player.y, angle, reach, kind: player.swingKind });
+
+  let target = null;
+  let nearest = Infinity;
+  for (const creature of state.creatures) {
+    const offsetX = creature.x - player.x;
+    const offsetY = creature.y - player.y;
+    const distance = Math.hypot(offsetX, offsetY);
+    if (distance >= nearest || distance > reach + creature.radius) continue;
+    if (offsetX * player.facingX + offsetY * player.facingY < distance * cosine) continue;
+    target = creature;
+    nearest = distance;
   }
-  const damage = Math.min(creature.health, spear ? COMBAT.spearDamage : COMBAT.unarmedDamage);
+  if (target) strikeCreature(state, target, spear ? COMBAT.spearDamage : COMBAT.unarmedDamage);
+  return null;
+}
+
+function strikeCreature(state, creature, damage) {
+  const { player } = state;
+  damage = Math.min(creature.health, damage);
   creature.health -= damage;
   creature.hitTimer = VISUAL_TIMING.hit;
   state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
@@ -27,8 +47,7 @@ export function attackCreature(state, creature) {
     state.creatures.splice(state.creatures.indexOf(creature), 1);
     state.events.push({ type: 'kill', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y });
     dropMistglass(state, creature.x, creature.y);
-  } else {
+  } else if (!(creature.snaredFor > 0)) {
     moveBody(state, creature, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
   }
-  return null;
 }

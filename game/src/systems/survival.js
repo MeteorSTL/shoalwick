@@ -14,8 +14,13 @@ export function updateSurvival(state) {
 
 function warmthRate(state) {
   const { player, weather, time, buildings } = state;
+  const hut = buildings.find((building) => building.kind === 'hut' &&
+    Math.hypot(player.x - building.x, player.y - building.y) <= BUILDINGS.hut.shelterRadius);
+  player.shelterId = hut?.id ?? null;
+  if (hut) return WARMTH.shelterRate;
   let rate = WARMTH.ambientRate[time.phase];
   if (weather.kind === 'rain') rate -= WARMTH.rainCooling * weather.intensity;
+  if (weather.kind === 'snow') rate -= WARMTH.snowCooling * weather.intensity;
   let heat = player.torchFuel > 0 ? WARMTH.sourceRate.torch : 0;
   for (const { x, y, kind, fuel } of buildings) {
     if (fuel <= 0 || Math.hypot(player.x - x, player.y - y) >= BUILDINGS[kind].light) continue;
