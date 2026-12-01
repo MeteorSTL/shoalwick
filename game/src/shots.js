@@ -148,6 +148,8 @@ function coverScene(seed, view) {
   walkTo(d, home.x + 64, home.y, 120);
   // An arc of stakes on the seaward side, every site inside the keeper's reach (82 px).
   for (const [dx, dy] of [[62, -44], [72, 0], [62, 44]]) craftAndPlace(d, 'palisade', dx, dy);
+  // Stake beds in the gaps between the stakes: the trap a lurker must cross to reach the fire.
+  for (const [dx, dy] of [[40, -70], [44, 66]]) craftAndPlace(d, 'stakeBed', dx, dy);
   walkTo(d, home.x, home.y, 120);
   stock(d.state, 'spear', 3);
   stock(d.state, 'wood', 5);
@@ -162,19 +164,36 @@ function coverScene(seed, view) {
   const { player, resources } = d.state;
   const driftwood = resources.find((node) => node.kind === 'wood' && node.remaining > 0 &&
     Math.hypot(node.x - player.x, node.y - player.y) <= SURVIVOR.reach);
+  record(d, 50);
+  // Wait (up to ten seconds) for a lurker to prowl in close to the light before acting.
+  const lurkerNear = () => d.state.creatures.some((creature) => creature.kind === 'lurker' &&
+    Math.hypot(creature.x - player.x, creature.y - player.y) < 190);
+  for (let tick = 0; tick < 600 && !lurkerNear(); tick += 1) step(d, { actions: keepAlive(d) });
+  // Gather a log a breath before the throw, so its "+1 Driftwood" still floats in the frame.
   if (driftwood) step(d, { actions: [{ type: 'interact', x: driftwood.x, y: driftwood.y }] });
-  record(d, 62);
-  // The throw: at the nearest creature within reach of a spear's flight, caught mid-air.
+  record(d, 12);
+  // The throw: at the nearest lurker (else any creature) within a spear's flight, caught mid-air.
   const prey = d.state.creatures
-    .filter((creature) => Math.hypot(creature.x - player.x, creature.y - player.y) < 200)
+    .filter((creature) => Math.hypot(creature.x - player.x, creature.y - player.y) < (creature.kind === 'lurker' ? 330 : 220))
     .sort((a, b) => (b.kind === 'lurker') - (a.kind === 'lurker') ||
       Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
   if (prey) {
     step(d, { actions: [{ type: 'throw', x: prey.x, y: prey.y }] });
     record(d, 6);
+    // A tight cover: the camera closes in on the keeper and the prey together, clear of the clock card.
+    d.camera.zoom = COVER_ZOOM;
+    // Centred on the camp, leaning a third of the way toward the prey.
+    d.camera.x = player.x + (prey.x - player.x) * 0.35;
+    d.camera.y = player.y + (prey.y - player.y) * 0.35 - 8;
+    d.camera.shakeX = 0;
+    d.camera.shakeY = 0;
+    d.framed = true;
   }
   return d;
 }
+
+/** How close the cover's camera sits: tighter than play, so every actor reads at 768 px. */
+const COVER_ZOOM = 1.75;
 
 /** The resource of `kind` on a sand tile nearest the keeper: where the tide leaves its driftwood. */
 function shoreNode(state, kind) {
