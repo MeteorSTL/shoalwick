@@ -7,6 +7,7 @@ import { canPlaceBuilding } from './systems/building.js';
 import { hitTestHud } from './render/hud.js';
 import { screenToWorld } from './render/camera.js';
 import { reachableChest } from './systems/storage.js';
+import { nearbyLighthouse } from './systems/lighthouse.js';
 import { AUTO_FUEL_SWITCH, hitChestPanel } from './ui/chestPanel.js';
 import { createCampLog } from './ui/campLog.js';
 
@@ -167,8 +168,9 @@ function eatActions(state) {
   return [{ type: 'eat' }];
 }
 
-/** F: feed one driftwood to the nearest fire or lantern within reach. */
+/** F: beside the ruined lighthouse, pour materials into its repair; else feed the nearest fire or lantern. */
 function stokeActions(state) {
+  if (nearbyLighthouse(state)) return [{ type: 'repairLighthouse' }];
   const { player, inventory } = state;
   const wood = inventory.slots.findIndex((entry) => entry?.item === 'wood');
   let target = null;
