@@ -319,7 +319,7 @@ function stormScene(seed, view) {
  */
 function ranchScene(seed, view) {
   const d = settle(createDirector(seed, view));
-  waitUntil(d, at(2, 'day', 0.2));
+  waitUntil(d, at(2, 'day', 0.02));
   stock(d.state, 'spear', 1);
   const { state } = d;
   const nearestBoar = () => state.animals
@@ -350,6 +350,29 @@ function ranchScene(seed, view) {
     snapCamera(d.camera, d.state, view.width, view.height);
     const events = step(d, { actions: [{ type: 'interact', x: boar.x, y: boar.y }] });
     if (events.some((event) => event.type === 'capture')) break;
+  }
+  const pen = state.buildings.find((building) => building.kind === 'pen');
+  if (pen) {
+    // Mid-morning: the penned boar has yielded meat; the keeper collects it, then baits a snare
+    // beside the pen with a lure (raw fish bound to raw meat) for the next catch.
+    d.recording = false;
+    walkTo(d, pen.x + 46, pen.y + 26, 300);
+    stock(state, 'fish', 1);
+    stock(state, 'meat', 1);
+    step(d, { actions: [{ type: 'craft', recipe: 'lure' }] });
+    const trap = craftAndPlace(d, 'snare', 58, 18) ?? state.buildings.find((building) => building.kind === 'snare' && building.armed);
+    select(d, 'lure');
+    if (trap) step(d, { actions: [{ type: 'bait', x: trap.x, y: trap.y }] });
+    for (let tick = 0; tick < 60 * 50 && !(pen.products?.meat > 0); tick += 1) step(d, { actions: keepAlive(d) });
+    // The frame: the keeper takes the pen's meat beside the baited snare, centred on the pen.
+    d.recording = true;
+    step(d, { actions: [{ type: 'interact', x: pen.x, y: pen.y }] });
+    record(d, 16);
+    d.camera.zoom = COVER_ZOOM;
+    d.camera.x = (pen.x + state.player.x) / 2;
+    d.camera.y = (pen.y + state.player.y) / 2;
+    d.framed = true;
+    return d;
   }
   record(d, 24);
   return d;
