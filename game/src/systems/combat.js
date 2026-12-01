@@ -1,6 +1,6 @@
-import { COMBAT, VISUAL_TIMING } from '../config.js';
+import { COMBAT, VISUAL_TIMING, WILDLIFE } from '../config.js';
 import { moveBody } from '../entities/player.js';
-import { dropMistglass } from '../world/resources.js';
+import { dropItem, dropMistglass } from '../world/resources.js';
 import { selectedItem } from './inventory.js';
 
 export function attackDirection(state, x, y) {
@@ -24,7 +24,7 @@ export function attackDirection(state, x, y) {
 
   let target = null;
   let nearest = Infinity;
-  for (const creature of state.creatures) {
+  for (const creature of [...state.creatures, ...state.animals]) {
     const offsetX = creature.x - player.x;
     const offsetY = creature.y - player.y;
     const distance = Math.hypot(offsetX, offsetY);
@@ -44,9 +44,20 @@ function strikeCreature(state, creature, damage) {
   creature.hitTimer = VISUAL_TIMING.hit;
   state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
   if (creature.health === 0) {
-    state.creatures.splice(state.creatures.indexOf(creature), 1);
-    state.events.push({ type: 'kill', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y });
-    dropMistglass(state, creature.x, creature.y);
+    const { id, kind, x, y } = creature;
+    const wildlife = WILDLIFE[kind];
+    const roster = wildlife ? state.animals : state.creatures;
+    roster.splice(roster.indexOf(creature), 1);
+    state.events.push({ type: 'kill', id, kind, x, y });
+    if (wildlife) {
+      let offset = -10;
+      for (const [item, count] of Object.entries(wildlife.drop)) {
+        dropItem(state, item, count, x + offset, y);
+        offset += 20;
+      }
+    } else {
+      dropMistglass(state, x, y);
+    }
   } else if (!(creature.snaredFor > 0)) {
     moveBody(state, creature, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
   }

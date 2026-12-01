@@ -185,6 +185,9 @@ export function playEventSounds(audio, state) {
         playTone(audio, { type: 'triangle', freqStart: 780, freqEnd: 240, duration: 0.14, gain: 0.22 });
         playNoiseBurst(audio, { freq: 1800, freqEnd: 600, q: 2.2, duration: 0.1, gain: 0.2 });
         break;
+      case 'rearm':
+        playTone(audio, { type: 'triangle', freqStart: 520, freqEnd: 740, duration: 0.08, gain: 0.16 });
+        break;
       case 'hit':
         playTone(audio, { type: 'sine', freqStart: 170, freqEnd: 52, duration: 0.12, gain: 0.28 });
         playNoiseBurst(audio, { freq: 1400, freqEnd: 420, q: 1.1, duration: 0.1, gain: 0.2 });

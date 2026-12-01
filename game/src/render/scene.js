@@ -2,11 +2,15 @@
 // weather in screen space; glowing eyes and popups above the dark; then the HUD on top.
 
 import { applyCameraTransform } from './camera.js';
-import { createTerrainCache, drawBuildings, drawBuildPreview, drawPlayer, drawResources, drawWorld } from './drawWorld.js';
+import { createTerrainCache, drawWorld } from './drawTerrain.js';
+import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
+import { drawPlayer } from './drawKeeper.js';
 import { drawCreatureEyesOverlay, drawCreatures, drawThreatIndicators } from './drawCreatures.js';
 import { createLightingLayer, drawLightingAndFog, drawWeather } from './lighting.js';
 import { drawFloatingTexts, drawParticles } from './particles.js';
 import { drawHud } from './hud.js';
+import { drawChestPanel } from '../ui/chestPanel.js';
+import { openChest } from '../controls.js';
 
 /** Per-run render caches: the baked terrain and the offscreen light map. */
 export function createSceneCache(state) {
@@ -46,4 +50,6 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   if (!hud) return;
   drawThreatIndicators(ctx, state, camera, width, height);
   drawHud(ctx, state, width, height, { craftOpen: Boolean(controls?.craftOpen) });
+  const chest = controls ? openChest(controls, state) : null;
+  if (chest) drawChestPanel(ctx, view, chest);
 }

@@ -6,23 +6,28 @@ import { advanceTime, createFog, createTime } from './world/daynight.js';
 import { createWeather, updateSnowCover, updateWeather } from './world/weather.js';
 import { createPlayer, updatePlayer } from './entities/player.js';
 import { disperseCreatures, spawnNightCreatures, updateCreatures } from './entities/creatures.js';
+import { replenishWildlife, updateAnimals } from './entities/animals.js';
 import { attackDirection } from './systems/combat.js';
 import { createInventory, selectedItem, selectSlot, updateSpoilage } from './systems/inventory.js';
 import { craft } from './systems/crafting.js';
 import { burnFuel, placeBuilding, updateLights, useBuilding } from './systems/building.js';
 import { eat, lightTorch, updateSurvival } from './systems/survival.js';
 import { placeBait, expireBait } from './systems/bait.js';
+import { captureAnimal, updatePens } from './systems/pen.js';
+import { transferChest } from './systems/storage.js';
 
 export function createState(seed = DEFAULT_SEED) {
   seed = normalizeSeed(seed);
   const world = generateTerrain(seed);
   const resources = generateResources(world, seed);
-  return {
+  const state = {
     seed, status: 'playing', deathCause: null, nextId: resources.length + 1,
     time: createTime(), fog: createFog(), weather: createWeather(), world, resources,
     player: createPlayer(world.spawn), inventory: createInventory(),
-    buildings: [], creatures: [], baits: [], lights: [], events: [],
+    buildings: [], creatures: [], animals: [], baits: [], lights: [], events: [],
   };
+  replenishWildlife(state);
+  return state;
 }
 
 export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {}) {
@@ -38,7 +43,10 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
   if (state.status !== 'playing') return state.events;
 
   const changed = advanceTime(state);
-  if (changed && state.time.phase === 'day') updateWeather(state);
+  if (changed && state.time.phase === 'day') {
+    updateWeather(state);
+    replenishWildlife(state);
+  }
   updateSnowCover(state.weather);
   updateSpoilage(state);
   expireBait(state);
@@ -49,6 +57,10 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
       (state.time.phase === 'night' || (state.time.phase === 'dusk' && state.time.phaseProgress >= WAVE.duskProgress))) spawnNightCreatures(state);
   if (changed && state.time.phase === 'dawn') disperseCreatures(state);
   if (state.creatures.length) updateCreatures(state);
+  if (state.status === 'playing') {
+    updateAnimals(state);
+    updatePens(state);
+  }
   return state.events;
 }
 
@@ -57,6 +69,8 @@ function applyAction(state, action) {
     case 'select': return selectSlot(state.inventory, action.slot) ? null : 'invalidSlot';
     case 'interact': return interact(state, action.x, action.y);
     case 'attack': return attackDirection(state, action.x, action.y);
+    case 'capture': return captureAnimal(state, action.targetId, action.penId);
+    case 'transfer': return transferChest(state, action);
     case 'craft': return craft(state, action.recipe);
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
     case 'eat': return eat(state);
@@ -70,6 +84,8 @@ function interact(state, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
   const creature = nearestTarget(state.creatures, x, y);
   if (creature) return attackDirection(state, x, y);
+  const animal = nearestTarget(state.animals, x, y);
+  if (animal) return animal.snaredFor > 0 ? captureAnimal(state, animal.id) : attackDirection(state, x, y);
   const resource = nearestTarget(state.resources, x, y);
   const building = nearestTarget(state.buildings, x, y);
   const target = resource && (!building || targetDistance(resource, x, y) < targetDistance(building, x, y)) ? resource : building;

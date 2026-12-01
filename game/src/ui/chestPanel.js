@@ -1,0 +1,69 @@
+// The Sea Chest panel: twelve brass slots above the hotbar while a chest is open and in reach.
+// Click a chest slot to take its stack; click a hotbar slot to stow that stack in the chest.
+
+import { drawBrassPanel, drawItemIcon } from '../render/hud.js';
+
+const SLOT = 48;
+const GAP = 6;
+const COLUMNS = 6;
+
+/** Where the panel and each of its slots sit at the logical view size. */
+export function chestLayout(view, chest) {
+  const count = chest.storage.slots.length;
+  const rows = Math.ceil(count / COLUMNS);
+  const w = COLUMNS * SLOT + (COLUMNS - 1) * GAP + 24;
+  const h = rows * SLOT + (rows - 1) * GAP + 46;
+  const x = Math.round((view.width - w) / 2);
+  const y = view.height - 100 - h;
+  const slots = chest.storage.slots.map((_, index) => ({
+    index,
+    x: x + 12 + (index % COLUMNS) * (SLOT + GAP),
+    y: y + 34 + Math.floor(index / COLUMNS) * (SLOT + GAP),
+  }));
+  return { x, y, w, h, slots };
+}
+
+/** The chest slot under (sx, sy), `-1` for the panel's frame, or null when the point is outside it. */
+export function hitChestPanel(view, chest, sx, sy) {
+  const layout = chestLayout(view, chest);
+  if (sx < layout.x || sx > layout.x + layout.w || sy < layout.y || sy > layout.y + layout.h) return null;
+  const slot = layout.slots.find((entry) => sx >= entry.x && sx <= entry.x + SLOT && sy >= entry.y && sy <= entry.y + SLOT);
+  return slot ? slot.index : -1;
+}
+
+export function drawChestPanel(ctx, view, chest) {
+  const layout = chestLayout(view, chest);
+  ctx.save();
+  drawBrassPanel(ctx, layout.x, layout.y, layout.w, layout.h, 8);
+  ctx.font = 'bold 15px Georgia, "Palatino Linotype", serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFD98A';
+  ctx.fillText('SEA CHEST', layout.x + 14, layout.y + 18);
+  ctx.textAlign = 'right';
+  ctx.font = '12px "Trebuchet MS", "Segoe UI", sans-serif';
+  ctx.fillStyle = '#CFE0DC';
+  ctx.fillText('Click to take · click hotbar to stow', layout.x + layout.w - 14, layout.y + 18);
+
+  for (const slot of layout.slots) {
+    const stack = chest.storage.slots[slot.index];
+    ctx.fillStyle = 'rgba(9, 18, 24, 0.85)';
+    ctx.strokeStyle = '#7C6340';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(slot.x, slot.y, SLOT, SLOT, 6);
+    ctx.fill();
+    ctx.stroke();
+    if (!stack) continue;
+    drawItemIcon(ctx, stack.item, slot.x + SLOT / 2, slot.y + SLOT / 2 - 2, 26);
+    ctx.font = 'bold 12px "Trebuchet MS", "Segoe UI", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(6, 12, 18, 0.9)';
+    ctx.strokeText(String(stack.count), slot.x + SLOT - 5, slot.y + SLOT - 8);
+    ctx.fillStyle = '#FFE9B8';
+    ctx.fillText(String(stack.count), slot.x + SLOT - 5, slot.y + SLOT - 8);
+  }
+  ctx.restore();
+}
+

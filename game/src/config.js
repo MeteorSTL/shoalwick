@@ -1,64 +1,5 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
-
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
-
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+// The simulation advances in seconds independently of the display's refresh rate.
 export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
-};
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
 
 export const DEFAULT_SEED = 0x19f067a2;
 export const ISLAND = { width: 48, height: 36, tileSize: 32 };
@@ -115,6 +56,12 @@ export const ITEMS = {
   dryingRackKit: { label: 'Drying Rack Kit', stack: 4, building: 'dryingRack' },
   hutKit: { label: 'Driftwood Hut Kit', stack: 2, building: 'hut' },
   snareKit: { label: 'Snare Kit', stack: 5, building: 'snare' },
+  chestKit: { label: 'Sea Chest Kit', stack: 2, building: 'chest' },
+  penKit: { label: 'Stock Pen Kit', stack: 2, building: 'pen' },
+  meat: { label: 'Raw Meat', stack: 8, hunger: 14 },
+  cookedMeat: { label: 'Cooked Meat', stack: 8, hunger: 40, health: 10 },
+  egg: { label: 'Egg', stack: 8, hunger: 15 },
+  wool: { label: 'Wool', stack: 8 },
 };
 
 export const RECIPES = {
@@ -126,6 +73,8 @@ export const RECIPES = {
   dryingRack: { label: 'Drying Rack', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
   hut: { label: 'Driftwood Hut', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
   snare: { label: 'Snare', cost: { wood: 1, reed: 2 }, item: 'snareKit' },
+  chest: { label: 'Sea Chest', cost: { wood: 3, stone: 1 }, item: 'chestKit' },
+  pen: { label: 'Stock Pen', cost: { wood: 4, reed: 3 }, item: 'penKit' },
 };
 
 export const RESOURCES = {
@@ -144,6 +93,14 @@ export const BUILDINGS = {
   dryingRack: { radius: 19, health: 70 },
   hut: { radius: 33, health: 170, shelterRadius: 26 },
   snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
+  chest: { radius: 16, health: 100, slots: 12 },
+  pen: { radius: 34, health: 125, passable: true, capacity: 3, productLimit: 6, captureReach: 128 },
+};
+
+export const WILDLIFE = {
+  chicken: { count: 4, radius: 8, health: 24, pace: 24, flee: 97, habitat: 'sand', drop: { meat: 1, egg: 1 }, product: 'egg', interval: 24 },
+  boar: { count: 3, radius: 13, health: 70, pace: 32, flee: 122, habitat: 'grass', drop: { meat: 3 }, product: 'meat', interval: 42 },
+  goat: { count: 3, radius: 11, health: 43, pace: 30, flee: 111, habitat: 'rock', drop: { meat: 1, wool: 2 }, product: 'wool', interval: 32 },
 };
 
 export const CREATURES = {

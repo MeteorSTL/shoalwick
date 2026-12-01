@@ -5,6 +5,8 @@ import { BUILDINGS, ITEMS, SURVIVOR } from './config.js';
 import { canPlaceBuilding } from './systems/building.js';
 import { hitTestHud } from './render/hud.js';
 import { screenToWorld } from './render/camera.js';
+import { reachableChest } from './systems/storage.js';
+import { hitChestPanel } from './ui/chestPanel.js';
 
 /** Foods tried by E when the selected slot is not food: the most filling first. */
 const FOOD_ORDER = ['cookedFish', 'driedFish', 'berries', 'fish'];
@@ -12,7 +14,21 @@ const FOOD_ORDER = ['cookedFish', 'driedFish', 'berries', 'fish'];
 const HOLD_REPEAT = 0.3;
 
 export function createControls() {
-  return { craftOpen: false, holdTimer: 0, preview: null };
+  return { craftOpen: false, holdTimer: 0, preview: null, chestId: null };
+}
+
+/** The open chest while the keeper still stands within reach of it; closes it otherwise. */
+export function openChest(controls, state) {
+  const chest = controls.chestId === null ? null : reachableChest(state, controls.chestId);
+  if (!chest) controls.chestId = null;
+  return chest;
+}
+
+/** Follows the simulation's chestOpen events: clicking a chest opens it, clicking it again closes it. */
+export function noteChestEvents(controls, events) {
+  for (const event of events) {
+    if (event.type === 'chestOpen') controls.chestId = controls.chestId === event.id ? null : event.id;
+  }
 }
 
 /**
@@ -48,9 +64,18 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
   }
 
   const kit = buildKitSelected(state);
+  const chest = openChest(controls, state);
   for (const click of frame.clicks) {
+    const inChest = chest ? hitChestPanel(view, chest, click.x, click.y) : null;
+    if (inChest !== null) {
+      const stack = inChest >= 0 ? chest.storage.slots[inChest] : null;
+      if (stack) actions.push({ type: 'transfer', id: chest.id, direction: 'withdraw', slot: inChest, count: stack.count });
+      continue;
+    }
     const hit = hitTestHud(click.x, click.y, state, view.width, view.height, { craftOpen: controls.craftOpen });
-    if (hit?.kind === 'slot') actions.push({ type: 'select', slot: hit.slot });
+    if (hit?.kind === 'slot' && chest && inventory.slots[hit.slot]) {
+      actions.push({ type: 'transfer', id: chest.id, direction: 'deposit', slot: hit.slot, count: inventory.slots[hit.slot].count });
+    } else if (hit?.kind === 'slot') actions.push({ type: 'select', slot: hit.slot });
     else if (hit?.kind === 'recipe') actions.push({ type: 'craft', recipe: hit.recipe });
     else if (hit) continue;
     else {

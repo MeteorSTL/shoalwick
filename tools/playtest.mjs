@@ -4,10 +4,11 @@
 
 import { STEP } from '../game/src/config.js';
 import { createState, stepSimulation } from '../game/src/simulation.js';
-import { collectActions, createControls } from '../game/src/controls.js';
+import { collectActions, createControls, noteChestEvents } from '../game/src/controls.js';
 import { createCamera, snapCamera, worldToScreen } from '../game/src/render/camera.js';
-import { countItem } from '../game/src/systems/inventory.js';
+import { addItem, countItem } from '../game/src/systems/inventory.js';
 import { getHudLayout } from '../game/src/render/hud.js';
+import { chestLayout } from '../game/src/ui/chestPanel.js';
 
 const VIEW = { width: 1280, height: 720 };
 const state = createState(42);
@@ -25,7 +26,9 @@ function check(label, ok) {
 /** One frame: the given presses and clicks, then one simulation step. */
 function frame({ pressed = [], clicks = [], move = { moveX: 0, moveY: 0 } } = {}) {
   const actions = collectActions(controls, { pressed, clicks, wheel: 0 }, input, state, camera, VIEW, STEP);
-  return stepSimulation(state, { ...move, actions });
+  const events = stepSimulation(state, { ...move, actions });
+  noteChestEvents(controls, events);
+  return events;
 }
 
 function clickWorld(x, y, button = 0) {
@@ -106,6 +109,47 @@ for (const [dx, dy] of [[0, -70], [70, 0], [0, 70], [-70, 0], [50, 50], [-50, -5
   if (!onSomething) swung = clickWorld(x, y).some((event) => event.type === 'swing');
 }
 check('clicking open ground swings toward the cursor', swung);
+
+// Sea Chest: craft and place one, click it open, stow a hotbar stack, then take it back.
+addItem(state.inventory, 'wood', 4);
+addItem(state.inventory, 'stone', 2);
+addItem(state.inventory, 'reed', 3);
+frame({ pressed: ['KeyC'] });
+const layout = getHudLayout(VIEW.width, VIEW.height, state);
+const chestRow = layout.craft.recipeIds.indexOf('chest');
+const rowH = layout.craft.rowH;
+const rowTop = layout.craft.y + (layout.craft.headerH ?? 36);
+frame({ clicks: [{ x: layout.craft.x + 40, y: rowTop + chestRow * rowH + rowH / 2, button: 0 }] });
+frame({ pressed: ['KeyC'] });
+const kitSlot = state.inventory.slots.findIndex((entry) => entry?.item === 'chestKit');
+check('the Sea Chest recipe crafts a kit', kitSlot >= 0);
+let chest = null;
+if (kitSlot >= 0) {
+  frame({ pressed: [`Digit${kitSlot + 1}`] });
+  snapCamera(camera, state, VIEW.width, VIEW.height);
+  for (const [dx, dy] of [[0, -60], [60, 0], [0, 60], [-60, 0], [45, 45], [-45, 45], [45, -45], [-45, -45]]) {
+    input.pointer = { ...worldToScreen(camera, state.player.x + dx, state.player.y + dy, VIEW.width, VIEW.height), inside: true };
+    frame();
+    if (!controls.preview?.valid) continue;
+    if (clickWorld(state.player.x + dx, state.player.y + dy).some((event) => event.type === 'build')) {
+      chest = state.buildings.find((entry) => entry.kind === 'chest');
+      break;
+    }
+  }
+}
+check('the chest kit builds a Sea Chest', Boolean(chest));
+if (chest) {
+  clickWorld(chest.x, chest.y);
+  check('clicking the chest opens its panel', controls.chestId === chest.id);
+  const reed = state.inventory.slots.findIndex((entry) => entry?.item === 'reed');
+  const hotbar = getHudLayout(VIEW.width, VIEW.height, state).slots[reed];
+  frame({ clicks: [{ x: hotbar.x + hotbar.w / 2, y: hotbar.y + hotbar.h / 2, button: 0 }] });
+  const stowed = chest.storage.slots.findIndex((entry) => entry?.item === 'reed');
+  check('clicking a hotbar slot stows that stack in the chest', stowed >= 0 && countItem(state.inventory, 'reed') === 0);
+  const cell = chestLayout(VIEW, chest).slots[stowed];
+  if (cell) frame({ clicks: [{ x: cell.x + 20, y: cell.y + 20, button: 0 }] });
+  check('clicking a chest slot takes the stack back', countItem(state.inventory, 'reed') > 0);
+}
 
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

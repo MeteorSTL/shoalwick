@@ -1,0 +1,365 @@
+// Coastal resources, baits, player structures (including Hut & Snare), and placement previews.
+
+import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
+import { circ, ell, glow, line, miniBar, poly, rrect } from './shapes.js';
+
+function drawWood(ctx, x, y, rem, id) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((((id * 53) % 100) / 100) * 1.1 - 0.55);
+  if (rem <= 0) {
+    ell(ctx, 0, 2, 7, 4, 0, 'rgba(20,28,22,0.25)');
+    circ(ctx, 0, 0, 4.5, '#73563B');
+    circ(ctx, 0, 0, 3, '#C9A882');
+    ctx.restore();
+    return;
+  }
+  ell(ctx, 1, 4, 14, 6, 0, 'rgba(12,20,18,0.34)');
+  rrect(ctx, -13, -4, 26, 8, 3.5, '#8A6746', '#422D1B', 1.4);
+  line(ctx, -9, -1.5, 8, -1.5, '#C4A47E', 1.3);
+  ell(ctx, 12, 0, 2.3, 3.6, 0, '#C9A982');
+  if (rem > 1) {
+    ctx.rotate(0.42);
+    rrect(ctx, -10, -7, 20, 6, 2.5, '#7A593A', '#422D1B', 1.4);
+  }
+  ctx.restore();
+}
+
+function drawStone(ctx, x, y, rem) {
+  if (rem <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ell(ctx, 1, 5, 13, 7, 0, 'rgba(10,16,20,0.35)');
+  poly(ctx, [[-11, 3], [-8, -7], [2, -9], [11, -2], [9, 6], [-4, 7]], '#5B6672', '#252C33', 1.4);
+  poly(ctx, [[-7, -6], [2, -8], [7, -3], [-2, -1]], '#8B98A6');
+  if (rem > 1) circ(ctx, 8, 4, 5, '#4A545E', '#252C33', 1.4);
+  ctx.restore();
+}
+
+function drawReed(ctx, x, y, rem, elapsed, id) {
+  if (rem <= 0) return;
+  const sway = Math.sin(elapsed * 2.1 + id * 0.9) * 3.2;
+  ctx.save();
+  ctx.translate(x, y);
+  ell(ctx, 0, 4, 10, 4.5, 0, 'rgba(16,26,20,0.25)');
+  const stalks = rem > 1 ? [-6, -2, 2, 6, 0] : [-3, 1, 4];
+  for (let i = 0; i < stalks.length; i += 1) {
+    const sx = stalks[i];
+    const h = 13 + (i % 3) * 3;
+    ctx.strokeStyle = i % 2 === 0 ? '#7E9654' : '#657C43';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx, 4);
+    ctx.quadraticCurveTo(sx + sway * 0.5, 4 - h * 0.55, sx + sway, 4 - h);
+    ctx.stroke();
+    ell(ctx, sx + sway, 4 - h, 1.8, 3.5, 0.2, '#C9B574');
+  }
+  ctx.restore();
+}
+
+function drawBerries(ctx, x, y, rem) {
+  ctx.save();
+  ctx.translate(x, y);
+  ell(ctx, 1, 5, 12, 7, 0, 'rgba(12,20,16,0.34)');
+  for (const [px, py, pr] of [[-5, 1, 7], [5, 1, 7], [0, -4, 8]]) circ(ctx, px, py, pr, '#2B4A38', '#182C21', 1.3);
+  circ(ctx, -2, -4, 5, '#3E6B4F');
+  if (rem > 0) {
+    const pts = rem > 1 ? [[-5, -2], [3, -5], [6, 1], [-1, 3], [-6, 3], [2, 1]] : [[-3, -2], [4, 0], [0, 3]];
+    for (const [bx, by] of pts) {
+      circ(ctx, bx, by, 2.4, '#E64545');
+      circ(ctx, bx - 0.7, by - 0.7, 0.8, '#FFB3B3');
+    }
+  }
+  ctx.restore();
+}
+
+function drawFish(ctx, x, y, rem, elapsed, id) {
+  if (rem <= 0) return;
+  const rip = (elapsed * 0.8 + id * 0.37) % 1;
+  ctx.save();
+  ctx.translate(x, y);
+  circ(ctx, 0, 0, 5 + rip * 13, null, `rgba(210,240,244,${(1 - rip) * 0.55})`, 1.3);
+  const a = elapsed * 1.4 + id;
+  ctx.translate(Math.cos(a) * 4, Math.sin(a * 2) * 2.5);
+  ctx.rotate(Math.atan2(Math.cos(a * 2) * 5, -Math.sin(a) * 4));
+  ell(ctx, 0, 0, 6.5, 3, 0, '#7EC4D4', '#153442', 1);
+  poly(ctx, [[-6, 0], [-10, -3.2], [-10, 3.2]], '#7EC4D4');
+  ctx.restore();
+}
+
+function drawMistglass(ctx, x, y, rem, elapsed, id) {
+  if (rem <= 0) return;
+  const p = 0.78 + Math.sin(elapsed * 3.5 + id) * 0.22;
+  ctx.save();
+  ctx.translate(x, y);
+  glow(ctx, 0, 0, 16, `rgba(126,242,230,${0.42 * p})`, 'rgba(126,242,230,0)');
+  poly(ctx, [[0, -10], [5, -2], [3, 6], [-4, 5], [-6, -3]], '#5FD9CE', '#144247', 1.2);
+  poly(ctx, [[0, -9], [2, -1], [-2, -1]], '#D9FFFB');
+  ctx.restore();
+}
+
+function drawLooseLoot(ctx, x, y, kind, elapsed, id) {
+  const bob = Math.sin(elapsed * 3.2 + id) * 1.5;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ell(ctx, 0, 5 - bob, 7, 3.5, 0, 'rgba(10,16,20,0.34)');
+  if (kind === 'egg') ell(ctx, 0, 0, 4.5, 5.8, 0.15, '#F5EFE0', '#7D6E56', 1.2);
+  else if (kind === 'wool') {
+    for (const [ox, oy] of [[-3, 1], [3, 1], [0, -2]]) circ(ctx, ox, oy, 4, '#EFECE4', '#8A8476', 1.1);
+  } else {
+    ell(ctx, 0, 0, 6.5, 4.2, -0.3, '#C9544B', '#541E1B', 1.2);
+    circ(ctx, 2, -1, 1.8, '#F0DEC6');
+  }
+  ctx.restore();
+}
+
+function drawBait(ctx, b, elapsed) {
+  const pulse = (elapsed * 0.9 + (b.id || 1) * 0.3) % 1;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  circ(ctx, 0, 0, 7 + pulse * 15, null,
+    b.feeding ? `rgba(126,242,230,${(1 - pulse) * 0.55})` : `rgba(168,224,232,${(1 - pulse) * 0.38})`, 1.4);
+  ell(ctx, 0, 3, 8, 4, 0, 'rgba(10,18,22,0.34)');
+  ctx.rotate(-0.25);
+  poly(ctx, [[-5, 0], [-10, -4], [-10, 4]], '#3C7F91');
+  ell(ctx, 1, 0, 7.5, 3.8, 0, '#8CD1DF', '#183340', 1.2);
+  ctx.restore();
+}
+
+export function drawResources(ctx, state) {
+  const elapsed = state.time.elapsed;
+  const maxWob = VISUAL_TIMING.gather || 0.2;
+  for (const r of state.resources) {
+    const wob = (r.wobbleTimer || 0) > 0 ? r.wobbleTimer / maxWob : 0;
+    if (wob > 0) {
+      ctx.save();
+      const s = Math.sin(wob * Math.PI * 3) * 0.16 * wob;
+      ctx.translate(r.x, r.y);
+      ctx.scale(1 + s, 1 - s);
+      ctx.translate(-r.x, -r.y);
+    }
+    if (r.kind === 'wood') drawWood(ctx, r.x, r.y, r.remaining, r.id);
+    else if (r.kind === 'stone') drawStone(ctx, r.x, r.y, r.remaining);
+    else if (r.kind === 'reed') drawReed(ctx, r.x, r.y, r.remaining, elapsed, r.id);
+    else if (r.kind === 'berries') drawBerries(ctx, r.x, r.y, r.remaining);
+    else if (r.kind === 'fish') drawFish(ctx, r.x, r.y, r.remaining, elapsed, r.id);
+    else if (r.kind === 'mistglass') drawMistglass(ctx, r.x, r.y, r.remaining, elapsed, r.id);
+    else if (r.remaining > 0) drawLooseLoot(ctx, r.x, r.y, r.kind, elapsed, r.id);
+    if (wob > 0) ctx.restore();
+  }
+  if (state.baits) for (const b of state.baits) drawBait(ctx, b, elapsed);
+}
+
+function drawCampfire(ctx, b, elapsed) {
+  const fuelRatio = b.maxFuel > 0 ? Math.max(0, Math.min(1, b.fuel / b.maxFuel)) : 0;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  circ(ctx, 0, 1, 17, 'rgba(14,12,10,0.48)');
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * Math.PI * 2;
+    ell(ctx, Math.cos(a) * 13.5, Math.sin(a) * 12, 4.4, 3.6, a, i % 2 ? '#535E69' : '#677380', '#21272E', 1.2);
+  }
+  ctx.lineCap = 'round';
+  line(ctx, -8, -5, 8, 5, '#593A22', 4);
+  line(ctx, 8, -5, -8, 5, '#593A22', 4);
+
+  if (fuelRatio > 0) {
+    const sc = (0.55 + fuelRatio * 0.55) * (1 + Math.sin(elapsed * 14 + b.id) * 0.12 + Math.cos(elapsed * 23 + b.id) * 0.08);
+    glow(ctx, 0, -1, 18 * sc, 'rgba(255,224,130,0.95)', 'rgba(255,138,36,0.65)', 'rgba(200,64,18,0)');
+    ctx.fillStyle = '#F27B22';
+    ctx.beginPath();
+    ctx.moveTo(-7 * sc, 2);
+    ctx.quadraticCurveTo(-8 * sc, -8 * sc, Math.sin(elapsed * 11) * 2.5, -16 * sc);
+    ctx.quadraticCurveTo(8 * sc, -8 * sc, 7 * sc, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFE484';
+    ctx.beginPath();
+    ctx.moveTo(-4 * sc, 2);
+    ctx.quadraticCurveTo(-4 * sc, -5 * sc, -Math.sin(elapsed * 15) * 1.5, -10 * sc);
+    ctx.quadraticCurveTo(4 * sc, -5 * sc, 4 * sc, 2);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    circ(ctx, 0, 0, 6, '#4B5056');
+  }
+
+  if ((b.cookingTimer || 0) > 0 && fuelRatio > 0) {
+    line(ctx, -11, -10, 11, -10, '#6E4B2B', 1.6);
+    ell(ctx, 0, -10, 5.5, 2.8, 0, '#E89D48', '#4A2408', 1);
+  }
+  ctx.restore();
+  if (fuelRatio > 0 && fuelRatio < 0.35) miniBar(ctx, b.x, b.y - 24, 28, fuelRatio, '#FF9E2C');
+}
+
+function drawPalisade(ctx, b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 2, 8, 17, 7, 0, 'rgba(10,16,14,0.38)');
+  ctx.fillStyle = '#5C4028';
+  ctx.fillRect(-15, -3, 30, 5);
+  for (const [i, sx] of [-10, 0, 10].entries()) {
+    poly(ctx, [[sx - 4.5, 9], [sx - 4.5, -7], [sx, -14], [sx + 4.5, -7], [sx + 4.5, 9]], i === 1 ? '#8F6844' : '#7D5939', '#382414', 1.4);
+    poly(ctx, [[sx - 2.5, -7], [sx, -12.5], [sx + 1, -7]], '#C9A47C');
+  }
+  line(ctx, -14, -1, 14, -1, '#CDB384', 2);
+  line(ctx, -14, 5, 14, 5, '#CDB384', 2);
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 21, 30, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawLanternPost(ctx, b, elapsed) {
+  const lit = b.fuel > 0;
+  const lx = 6 + Math.sin(elapsed * 2.2 + b.id) * 1.4;
+  const ly = -14;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 1, 7, 12, 6, 0, 'rgba(10,16,20,0.4)');
+  rrect(ctx, -9, 1, 18, 8, 3, '#5E6A75', '#222830', 1.4);
+  ctx.strokeStyle = '#252E38';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-2, 3); ctx.lineTo(-2, -16); ctx.quadraticCurveTo(-2, -23, 6, -21);
+  ctx.stroke();
+  if (lit) glow(ctx, lx, ly, 18, 'rgba(255,245,190,0.9)', 'rgba(245,184,72,0.45)', 'rgba(245,184,72,0)');
+  rrect(ctx, lx - 4.5, ly - 5.5, 9, 11, 2, lit ? '#FFF0A8' : '#3C4A52', '#B88B4A', 1.6);
+  poly(ctx, [[lx - 6, ly - 5.5], [lx, ly - 9.5], [lx + 6, ly - 5.5]], '#B88B4A');
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 28, 28, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawDryingRack(ctx, b, elapsed) {
+  const sway = Math.sin(elapsed * 2 + b.id) * 1.1;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 0, 8, 17, 6, 0, 'rgba(10,16,14,0.32)');
+  ctx.lineCap = 'round';
+  line(ctx, -14, 8, -10, -10, '#6E4F32', 3);
+  line(ctx, 14, 8, 10, -10, '#6E4F32', 3);
+  line(ctx, -13, -9, 13, -9, '#6E4F32', 3);
+  for (const fx of [-6, 0, 6]) {
+    line(ctx, fx, -9, fx + sway * 0.5, -4, '#C9B38C', 1);
+    ell(ctx, fx + sway, 0, 2.5, 5.2, 0.08 * sway, '#8FB4C2', '#243C47', 1);
+  }
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 18, 28, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawHut(ctx, b, state) {
+  const snow = (state.weather?.snowCover || 0) > 0.2 || state.weather?.kind === 'snow';
+  const inside = (state.player.shelterId != null && state.player.shelterId === b.id)
+    || Math.hypot(state.player.x - b.x, state.player.y - b.y) < (b.radius || 32) + 8;
+
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 2, 14, 30, 14, 0, 'rgba(8,14,18,0.44)');
+  rrect(ctx, -22, -10, 44, 24, 4, '#3D2B1D', '#24180E', 1.6);
+  if (inside) {
+    ctx.fillStyle = 'rgba(255,188,92,0.18)';
+    ctx.fillRect(-19, -8, 38, 20);
+  }
+  ctx.fillStyle = '#6E4C2F';
+  ctx.fillRect(-23, -8, 5, 22);
+  ctx.fillRect(18, -8, 5, 22);
+  ctx.fillStyle = '#20150D';
+  ctx.fillRect(-7, 4, 14, 11);
+
+  ctx.globalAlpha = inside ? 0.42 : 1;
+  poly(ctx, [[-28, 3], [-22, -16], [0, -24], [22, -16], [28, 3]], '#8F6A44', '#382414', 1.8);
+  poly(ctx, [[-25, 0], [-19, -14], [0, -21], [19, -14], [25, 0]], snow ? '#CFE2EE' : '#B59D69');
+  const rib = snow ? '#8FAAC0' : '#6E5530';
+  line(ctx, 0, -22, 0, 1, rib, 1.5);
+  line(ctx, -14, -10, 14, -10, rib, 1.5);
+  line(ctx, -20, -4, 20, -4, rib, 1.5);
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 30, 38, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawSnare(ctx, b) {
+  const armed = b.armed !== undefined ? b.armed : !(b.triggered || b.sprung);
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 0, 2, 13, 8, 0, 'rgba(10,16,18,0.3)');
+  ell(ctx, 0, 0, armed ? 11 : 7, armed ? 7.5 : 5, 0, null, armed ? '#D4B982' : '#7A6C52', 2);
+  circ(ctx, 0, 0, armed ? 7 : 4.5, null, armed ? '#B88B4A' : '#61533E', 1.6);
+  for (const [px, py] of [[-9, -5], [9, -5], [-9, 5], [9, 5]]) circ(ctx, px, py, 2.1, '#5C3D22');
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 14, 24, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawChest(ctx, b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ell(ctx, 1, 8, 16, 7, 0, 'rgba(10,16,20,0.42)');
+  rrect(ctx, -14, -9, 28, 19, 3, '#7A5230', '#2E1D0E', 1.6);
+  line(ctx, -14, 0, 14, 0, '#D9B15E', 2);
+  rrect(ctx, -3, -3, 6, 6, 1, '#F2CE74', '#4A3312', 1);
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 16, 28, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawPen(ctx, b) {
+  const r = b.radius || 30;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  rrect(ctx, -r, -r * 0.72, r * 2, r * 1.44, 6, 'rgba(92,72,46,0.22)', '#8C6642', 2.4);
+  for (const [px, py] of [[-r, -r * 0.72], [r, -r * 0.72], [-r, r * 0.72], [r, r * 0.72], [0, -r * 0.72], [0, r * 0.72]]) {
+    circ(ctx, px, py, 3.2, '#5C3D22', '#26170A', 1);
+  }
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - r * 0.85, 36, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawOneBuilding(ctx, b, state, elapsed) {
+  if (b.kind === 'campfire') drawCampfire(ctx, b, elapsed);
+  else if (b.kind === 'palisade') drawPalisade(ctx, b);
+  else if (b.kind === 'lantern') drawLanternPost(ctx, b, elapsed);
+  else if (b.kind === 'dryingRack') drawDryingRack(ctx, b, elapsed);
+  else if (b.kind === 'hut') drawHut(ctx, b, state);
+  else if (b.kind === 'snare') drawSnare(ctx, b);
+  else if (b.kind === 'chest') drawChest(ctx, b);
+  else if (b.kind === 'pen') drawPen(ctx, b);
+}
+
+export function drawBuildings(ctx, state) {
+  const elapsed = state.time.elapsed;
+  const maxHit = VISUAL_TIMING.hit || 0.18;
+  for (const b of state.buildings) {
+    const hit = (b.hitTimer || 0) > 0 ? b.hitTimer / maxHit : 0;
+    if (hit > 0) {
+      ctx.save();
+      ctx.translate(Math.sin(hit * Math.PI * 5) * 2.5 * hit, 0);
+    }
+    drawOneBuilding(ctx, b, state, elapsed);
+    if (hit > 0) {
+      circ(ctx, b.x, b.y, (b.radius || 16) + 2, `rgba(255,232,214,${0.42 * hit})`);
+      ctx.restore();
+    }
+  }
+}
+
+export function drawBuildPreview(ctx, state, preview) {
+  if (!preview || !preview.kind) return;
+  const spec = BUILDINGS[preview.kind];
+  if (!spec) return;
+  const { x, y, valid } = preview;
+  ctx.save();
+  if (spec.light) {
+    ctx.setLineDash([7, 6]);
+    circ(ctx, x, y, spec.light, null, valid ? 'rgba(255,218,122,0.58)' : 'rgba(242,109,99,0.45)', 1.8);
+    ctx.setLineDash([]);
+  }
+  circ(ctx, x, y, spec.radius || 16, valid ? 'rgba(116,224,148,0.35)' : 'rgba(232,90,82,0.35)', valid ? '#7EE89B' : '#F26D63', 2);
+  ctx.globalAlpha = 0.65;
+  drawOneBuilding(ctx, {
+    id: 0, kind: preview.kind, x, y, radius: spec.radius, health: spec.health, maxHealth: spec.health,
+    fuel: spec.fuel || 0, maxFuel: spec.maxFuel || 1, armed: true,
+  }, state, state.time.elapsed);
+  ctx.restore();
+}
+
+export function getSelectedBuildKind(state) {
+  const slot = state.inventory.slots[state.inventory.selected];
+  return slot && slot.count > 0 ? (ITEMS[slot.item]?.building || null) : null;
+}

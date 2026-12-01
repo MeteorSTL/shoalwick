@@ -83,13 +83,21 @@ export function dropMistglass(state, x, y) {
   state.resources.push(node(state.nextId++, 'mistglass', x, y));
 }
 
+export function dropItem(state, kind, count, x, y, expiresAt) {
+  state.resources.push({
+    id: state.nextId++, kind, x, y, remaining: count, capacity: count,
+    regrowAt: null, wobbleTimer: 0, loose: true, expiresAt,
+  });
+}
+
 export function gatherResource(state, resource) {
-  if (resource.kind === 'fish' && countItem(state.inventory, 'spear') === 0) return 'needSpear';
-  if (!addItem(state.inventory, resource.kind)) return 'inventoryFull';
+  if (!resource.loose && resource.kind === 'fish' && countItem(state.inventory, 'spear') === 0) return 'needSpear';
+  if (!addItem(state.inventory, resource.kind, 1, resource.expiresAt)) return 'inventoryFull';
+  if (resource.expiresAt) resource.expiresAt = resource.expiresAt.slice(1);
   resource.remaining -= 1;
   resource.wobbleTimer = VISUAL_TIMING.gather;
   if (resource.remaining === 0) {
-    const { regrow } = RESOURCES[resource.kind];
+    const regrow = resource.loose ? null : RESOURCES[resource.kind].regrow;
     if (regrow !== null) resource.regrowAt = state.time.elapsed + regrow;
     else state.resources.splice(state.resources.indexOf(resource), 1);
   }
@@ -99,7 +107,13 @@ export function gatherResource(state, resource) {
 }
 
 export function regrowResources(state) {
-  for (const resource of state.resources) {
+  for (let index = state.resources.length - 1; index >= 0; index -= 1) {
+    const resource = state.resources[index];
+    if (resource.expiresAt?.[0] <= state.time.elapsed) {
+      resource.expiresAt = resource.expiresAt.filter((deadline) => deadline > state.time.elapsed);
+      resource.remaining = resource.expiresAt.length;
+      if (!resource.remaining) state.resources.splice(index, 1);
+    }
     if (resource.wobbleTimer > 0) resource.wobbleTimer = Math.max(0, resource.wobbleTimer - STEP);
     if (resource.regrowAt === null || resource.regrowAt > state.time.elapsed) continue;
     resource.remaining = resource.capacity;

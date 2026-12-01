@@ -10,16 +10,16 @@ Positions and distances use world pixels. The tile grid starts at (0, 0). The in
 | --- | --- |
 | `seed` | Unsigned normalized 32-bit seed |
 | `status` | `playing` or `dead` |
-| `deathCause` | `null`, `starvation`, `cold` or a creature kind |
+| `deathCause` | `null`, `starvation`, `cold`, `boar` or a fog creature kind |
 | `nextId` | Monotonic ID counter shared by builds, creatures, bait and dropped loot |
 | `time` | `{ tick, elapsed, day, phase, phaseProgress, cycleProgress, fog, nightsSurvived, waveDay }`. Day is 1-based. Phase is `day`, `dusk`, `night` or `dawn`. Progress and fog are 0–1. A night is credited on entering dawn alive. `waveDay` records the day of the most recent spawn. |
-| `weather` | `{ kind, intensity }`. Kind is `clear`, `fog` or `rain`. The first day is clear. Intensity is a visual weight from 0–1. |
+| `weather` | `{ kind, intensity, snowCover }`. Kind is `clear`, `fog`, `rain` or `snow`. The first day is clear. Intensity and snow cover are from 0–1. |
 | `fog` | `{ radius, targetRadius }`. Radii in world pixels around `world.spawn`. `radius` follows the current strength; `targetRadius` is the radius at the end of the current period. |
 | `world` | `{ width, height, tileSize, tiles, spawn }`. Dimensions count tiles. `tiles[y * width + x]` is `water`, `sand`, `grass` or `rock`. `spawn` is `{x,y}`. Use `tileAt(world,x,y)` for world coordinates. |
 | `player` | `{ x, y, vx, vy, radius, facingX, facingY, moving, walkPhase, health, hunger, warmth, maxWarmth, hurtFor, attackCooldown, swingTimer, swingKind, torchFuel }`. Velocity is in pixels per second after collision. Walk phase loops from 0 to 1 with distance walked. Swing kind is `spear`, `unarmed` or `null`. |
 | `inventory` | `{ slots, selected, elapsed }`. Seven slots, each `null` or `{item, count}`. Raw fish slots also have `expiresAt`, an ordered array of per-fish timestamps in elapsed seconds. Selected is zero-based. |
 | `resources` | `{ id, kind, x, y, remaining, capacity, regrowAt, wobbleTimer }` entries. Kind is `wood`, `stone`, `reed`, `berries`, `fish` or `mistglass`. Exhausted entries have `remaining: 0`; `regrowAt` is either an elapsed time or `null`. |
-| `buildings` | `{ id, kind, x, y, radius, health, maxHealth, fuel, maxFuel, hitTimer, cookingTimer }` entries. Kind is `campfire`, `palisade`, `lantern` or `dryingRack`. The cooking timer drives the visual cue after food is prepared. |
+| `buildings` | `{ id, kind, x, y, radius, health, maxHealth, fuel, maxFuel, hitTimer, cookingTimer }` entries. Kind is `campfire`, `palisade`, `lantern`, `dryingRack`, `hut`, `snare`, `chest` or `pen`. Optional kind-specific fields are below. |
 | `creatures` | `{ id, kind, x, y, vx, vy, angle, radius, health, maxHealth, aiState, attackCooldown, fleeing, tellTimer, hitTimer }` entries. Kind is `mistling` or `lurker`. AI state is `chase`, `flee`, `attack`, `siege`, `lured` or `feed`. A positive tell timer means the Lurker is winding up, facing its target at `angle` radians. |
 | `baits` | `{ id, x, y, expiresAt, feeding }` entries. Expiry shortens after the first Mistling arrives. |
 | `lights` | `{ id, kind, x, y, radius }` entries for lit builds and the lit torch. Recomputed each tick. |
@@ -82,12 +82,12 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 
 | Feature | Simulation contract |
 | --- | --- |
-| Directional attack | `{type:'attack', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space is valid and uses the cooldown. The nearest target in the arc takes the hit. Base reach is 45 px or 120 px with a selected spear. `player.swingAngle` is the swing direction in radians and persists for `swingTimer`. |
+| Directional strike | `{type:'strike', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space uses the cooldown. The nearest target in the arc takes the hit. Base reach is 45 px or 120 px with a selected spear. `player.swingAngle` persists for `swingTimer`. The existing `attack` action is accepted as an alias. |
 | Driftwood Hut | Recipe `hut` yields `hutKit`. The keeper walks through the hut footprint and receives warmth and precipitation shelter in its inner area. `player.shelterId` is the hut ID inside that area, or `null`. Creatures collide with huts, and Lurkers can batter them. |
 | Snow | `weather.kind` may be `snow`. `weather.intensity` is the snowfall weight and `weather.snowCover` accumulates and melts from 0–1. `weatherKindForDay(seed,day)` in `world/weather.js` previews a day's weather for screenshot staging. |
 | Snare | Recipe `snare` yields `snareKit`. A snare is passable, uses `building.armed`, and restrains one creature for four seconds. Read the creature's `snaredFor` and `aiState === 'snared'`. Click an empty spent snare to rearm. |
 
-`swing` supplies `{x, y, angle, reach, kind}` for hit and missed swings; `hit` and `kill` keep their existing meaning. `snare` supplies `{id, targetId, kind, x, y}`; `rearm` supplies `{id, x, y}`. `weather` emits `kind: 'snow'` on entering a snowy day. Position-specific precipitation effects can check `player.shelterId`.
+`swing` supplies `{x, y, angle, reach, kind}` for hit and missed swings. `snared` supplies `{id, targetId, kind, x, y}`; `rearm` supplies `{id, x, y}`. `weather` emits `kind: 'snow'` on entering a snowy day. Position-specific precipitation effects can check `player.shelterId`.
 
 ## Wave B
 
@@ -95,7 +95,7 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 | --- | --- |
 | Sea Chest | Recipe `chest` yields `chestKit`. A chest has `storage.slots` (12 slots, same shapes as the hotbar). `interact` emits `chestOpen {id,x,y}`. `reachableChest(state,id)` in `systems/storage.js` returns a chest usable at the keeper's current position. |
 | Transfer | `{type:'transfer', id, direction:'deposit' or 'withdraw', slot, count}`. Slot is the source index. Count defaults to 1. Transfers are all-or-nothing and preserve per-fish expiry. A successful action emits `transfer {id,direction,item,count,x,y}`. |
-| Free wildlife | `state.animals[]` holds `{id,kind,x,y,radius,angle,health,maxHealth,aiState,snaredFor,hitTimer}`. Kinds are `chicken`, `boar` and `goat`. States are `wander`, `flee` and `snared`. They are eligible targets for directional attacks. Loose loot appears in `state.resources` with `loose:true` and its item ID as `kind`. |
-| Stock Pen | Recipe `pen` yields `penKit`. A pen has `animals` (captives, with `id`, `kind` and `nextProduceAt`) and `products` (item counts). It can hold three captives. Click a snared animal, or send `{type:'capture',targetId,penId?}`, to put it in a nearby pen. Click the pen to collect products. |
+| Free wildlife | `state.animals[]` holds `{id,kind,x,y,radius,angle,health,maxHealth,aiState,snaredFor,hitTimer}`. Kinds are `shorefowl` and `boar`. Both can `wander`, `flee` and be `snared`. Tusk Boars enter `windup` (`tellTimer` seconds left) and then `charge` (`chargeFor` seconds left) along their locked `angle`. Wildlife can be hit by a strike and drops loose item nodes in `state.resources`. |
+| Driftwood Pen | Recipe `pen` yields `penKit`. A pen has `animals` (captives with `id`, `kind` and `nextProduceAt`) and `products` (`egg` and `meat` counts). It holds three animals. Click a snared animal or send `{type:'capture',targetId,penId?}` to capture within player reach and 128 px of a pen. Click the pen to collect products. |
 
-`capture` emits `{id,penId,kind,x,y}`; `produce` emits `{id,item,count,x,y}`. Chickens lay `egg`, boars yield `meat`, and goats yield `wool`. Wild animals also drop loot when hunted. Select raw meat and click a lit fire to make `cookedMeat`.
+`capture` emits `{id,penId,kind,x,y}`; `produce` emits `{id,item,count,x,y}`. Shorefowl lay `egg`, and Tusk Boars yield `meat`. Hunting either yields loose meat, and selecting raw meat near a lit fire lets the keeper make `cookedMeat`. `boarCharge` supplies `{id,kind,x,y,angle}` when a boar starts its forward rush.

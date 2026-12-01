@@ -5,7 +5,7 @@ import { DEFAULT_SEED, STEP } from './config.js';
 import { createState, stepSimulation } from './simulation.js';
 import { createInput, drainInput, readMovement } from './input.js';
 import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
-import { collectActions, createControls } from './controls.js';
+import { collectActions, createControls, noteChestEvents } from './controls.js';
 import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
@@ -68,6 +68,7 @@ function absorbEvents(run, events) {
     else if (event.type === 'kill') tally.felled += 1;
     else if (event.type === 'phase') statusLine.textContent = `Day ${event.day}, ${event.phase}.`;
   }
+  noteChestEvents(run.controls, events);
   ingestEvents(run.fx, state, run.camera);
   playEventSounds(audio, state);
 }

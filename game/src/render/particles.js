@@ -97,7 +97,7 @@ export function ingestEvents(sys, state, camera = null) {
       case 'swing':
       case 'strike': {
         const angle = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(state.player.facingY || 0, state.player.facingX || 1);
-        const rad = ev.kind === 'spear' ? 54 : 32;
+        const rad = Number.isFinite(ev.reach) ? Math.min(72, ev.reach * 0.56) : (ev.kind === 'spear' ? 58 : 32);
         addSlashArc(sys, state.player.x, state.player.y, angle, rad, '#EAF7FC');
         break;
       }
@@ -106,6 +106,11 @@ export function ingestEvents(sys, state, camera = null) {
       case 'trap': {
         spawnBurst(sys, ev.x, ev.y, 10, '#E5C67E', 24, 72, 2, 3.8, 0.25, 0.5, 0);
         addFloatingText(sys, ev.x, ev.y - 16, 'SNARED!', '#FFE08A');
+        break;
+      }
+      case 'rearm': {
+        spawnBurst(sys, ev.x, ev.y, 6, '#D4B982', 14, 40, 1.8, 3, 0.2, 0.4, 0);
+        addFloatingText(sys, ev.x, ev.y - 14, 'REARMED', '#E8D5A7');
         break;
       }
       case 'hit': {
@@ -223,8 +228,9 @@ export function ingestEvents(sys, state, camera = null) {
 }
 
 export function updateParticles(sys, state, dt) {
-  // Subtle snow footprints behind the walking keeper during snow weather
-  if (state.weather?.kind === 'snow' && state.player.moving && pseudoRand(sys) < dt * 8) {
+  // Subtle snow footprints behind the walking keeper during snow cover
+  const snowFoot = (state.weather?.snowCover || 0) > 0.15 || state.weather?.kind === 'snow';
+  if (snowFoot && state.player.moving && pseudoRand(sys) < dt * 8) {
     pushParticle(sys, {
       x: state.player.x + (pseudoRand(sys) - 0.5) * 6,
       y: state.player.y + 10,

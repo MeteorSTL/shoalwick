@@ -1,7 +1,7 @@
 import { INVENTORY_SLOTS, ITEMS } from '../config.js';
 
-export function createInventory() {
-  return { slots: Array(INVENTORY_SLOTS).fill(null), selected: 0, elapsed: 0 };
+export function createInventory(size = INVENTORY_SLOTS, elapsed = 0) {
+  return { slots: Array(size).fill(null), selected: 0, elapsed };
 }
 
 export function selectSlot(inventory, index) {
@@ -18,7 +18,7 @@ export function countItem(inventory, item) {
   return inventory.slots.reduce((count, slot) => count + (slot?.item === item ? slot.count : 0), 0);
 }
 
-export function addItem(inventory, item, count = 1) {
+export function addItem(inventory, item, count = 1, expiresAt) {
   if (!Object.hasOwn(ITEMS, item) || !Number.isInteger(count) || count < 1) return false;
   const { stack: limit, spoilAfter } = ITEMS[item];
   const expiration = spoilAfter && (inventory.elapsed ?? 0) + spoilAfter;
@@ -28,24 +28,25 @@ export function addItem(inventory, item, count = 1) {
   }, 0);
   if (capacity < count) return false;
 
-  for (const slot of inventory.slots) {
-    if (slot?.item !== item) continue;
-    const added = Math.min(count, limit - slot.count);
-    if (added === 0) continue;
-    if (expiration) {
-      const existing = slot.expiresAt ?? Array(slot.count).fill(expiration);
-      slot.expiresAt = [...existing, ...Array(added).fill(expiration)];
+  let inserted = 0;
+  const place = (slot) => {
+    const added = Math.min(count - inserted, limit - slot.count);
+    if (added > 0 && expiration) {
+      const saved = slot.expiresAt ?? Array(slot.count).fill(expiration);
+      const incoming = expiresAt?.slice(inserted, inserted + added) ?? Array(added).fill(expiration);
+      slot.expiresAt = [...saved, ...incoming].sort((a, b) => a - b);
     }
     slot.count += added;
-    count -= added;
+    inserted += added;
+  };
+  for (const slot of inventory.slots) {
+    if (slot?.item === item) place(slot);
   }
-  for (let index = 0; count > 0; index += 1) {
+  for (let index = 0; inserted < count; index += 1) {
     if (inventory.slots[index]) continue;
-    const added = Math.min(count, limit);
-    const slot = { item, count: added };
-    if (expiration) slot.expiresAt = Array(added).fill(expiration);
+    const slot = { item, count: 0 };
+    place(slot);
     inventory.slots[index] = slot;
-    count -= added;
   }
   return true;
 }
@@ -58,17 +59,30 @@ export function removeItem(inventory, item, count = 1) {
     const slot = inventory.slots[index];
     if (slot?.item !== item) continue;
     const removed = Math.min(count, slot.count);
-    slot.count -= removed;
-    if (slot.expiresAt) slot.expiresAt = slot.expiresAt.slice(removed);
+    removeFromSlot(inventory, index, removed);
     count -= removed;
-    if (!slot.count) inventory.slots[index] = null;
   }
   return true;
 }
 
-export function updateSpoilage(state) {
-  const { inventory } = state;
-  inventory.elapsed = state.time.elapsed;
+function removeFromSlot(inventory, index, count) {
+  const slot = inventory.slots[index];
+  slot.count -= count;
+  if (slot.expiresAt) slot.expiresAt = slot.expiresAt.slice(count);
+  if (!slot.count) inventory.slots[index] = null;
+}
+
+export function transferStack(source, destination, index, count) {
+  if (!Number.isInteger(index) || !source.slots[index]) return 'invalidSlot';
+  const slot = source.slots[index];
+  if (!Number.isInteger(count) || count < 1 || count > slot.count) return 'invalidCount';
+  if (!addItem(destination, slot.item, count, slot.expiresAt)) return 'inventoryFull';
+  removeFromSlot(source, index, count);
+  return null;
+}
+
+export function spoilInventory(inventory, elapsed) {
+  inventory.elapsed = elapsed;
   let spoiled = 0;
   for (let index = 0; index < inventory.slots.length; index += 1) {
     const slot = inventory.slots[index];
@@ -78,12 +92,19 @@ export function updateSpoilage(state) {
     let expired = 0;
     while (slot.expiresAt[expired] <= inventory.elapsed) expired += 1;
     if (expired === 0) continue;
-    slot.count -= expired;
-    slot.expiresAt = slot.expiresAt.slice(expired);
-    if (slot.count === 0) inventory.slots[index] = null;
+    removeFromSlot(inventory, index, expired);
     spoiled += expired;
   }
+  return spoiled;
+}
+
+export function updateSpoilage(state) {
+  const { inventory, buildings, time } = state;
+  const spoiled = spoilInventory(inventory, time.elapsed);
   if (spoiled) state.events.push({ type: 'spoil', item: 'fish', count: spoiled });
+  for (const { storage } of buildings) {
+    if (storage) spoilInventory(storage, time.elapsed);
+  }
 }
 
 export function exchangeItems(inventory, cost, result, commit = true) {

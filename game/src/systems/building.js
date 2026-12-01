@@ -1,6 +1,8 @@
 import { BUILDINGS, ITEMS, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../config.js';
-import { countItem, exchangeItems, removeItem, selectedItem } from './inventory.js';
+import { countItem, createInventory, exchangeItems, removeItem, selectedItem } from './inventory.js';
 import { isWalkable } from '../world/terrain.js';
+import { dropItem } from '../world/resources.js';
+import { gatherPenProduct } from './pen.js';
 
 export function canPlaceBuilding(state, item, x, y) {
   return placementFailure(state, item, x, y) === null;
@@ -16,6 +18,7 @@ function placementFailure(state, item, x, y) {
   if (overlaps(state.player, x, y, radius) ||
       state.buildings.some((entry) => overlaps(entry, x, y, radius)) ||
       state.creatures.some((entry) => overlaps(entry, x, y, radius)) ||
+      state.animals.some((entry) => overlaps(entry, x, y, radius)) ||
       state.resources.some((entry) => Math.hypot(entry.x - x, entry.y - y) < radius + 9)) return 'siteOccupied';
   return null;
 }
@@ -32,6 +35,11 @@ export function placeBuilding(state, item, x, y) {
   removeItem(state.inventory, item);
   const building = { id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 };
   if (kind === 'snare') building.armed = true;
+  if (kind === 'chest') building.storage = createInventory(BUILDINGS.chest.slots, state.time.elapsed);
+  if (kind === 'pen') {
+    building.animals = [];
+    building.products = { egg: 0, meat: 0, wool: 0 };
+  }
   state.buildings.push(building);
   state.events.push({ type: 'build', kind, x, y });
   return null;
@@ -42,21 +50,26 @@ export function useBuilding(state, building) {
   const item = selectedItem(inventory);
   const { kind, x, y } = building;
   const config = BUILDINGS[kind];
+  if (kind === 'chest') {
+    state.events.push({ type: 'chestOpen', id: building.id, x, y });
+    return null;
+  }
+  if (kind === 'pen') return gatherPenProduct(state, building);
   if (kind === 'snare') {
     if (building.armed) return 'snareArmed';
-    if (state.creatures.some((target) => overlaps(building, target.x, target.y, target.radius))) return 'snareBusy';
+    if ([...state.creatures, ...state.animals].some((target) => overlaps(building, target.x, target.y, target.radius))) return 'snareBusy';
     building.armed = true;
     state.events.push({ type: 'rearm', id: building.id, x, y });
     return null;
   }
   if (kind === 'dryingRack') {
     if (item !== 'fish') return 'selectFish';
-    return prepareFish(state, building, 'driedFish');
+    return prepareFood(state, building, item, 'driedFish');
   }
   if (!config.light) return 'noAction';
-  if (item === 'fish') {
+  if (item === 'fish' || item === 'meat') {
     if (building.fuel <= 0) return 'fireOut';
-    return prepareFish(state, building, 'cookedFish');
+    return prepareFood(state, building, item, item === 'fish' ? 'cookedFish' : 'cookedMeat');
   }
   if (item !== 'wood') return 'selectFuel';
   if (building.fuel >= building.maxFuel) return 'fireFull';
@@ -66,8 +79,8 @@ export function useBuilding(state, building) {
   return null;
 }
 
-function prepareFish(state, building, item) {
-  const failure = exchangeItems(state.inventory, { fish: 1 }, item);
+function prepareFood(state, building, ingredient, item) {
+  const failure = exchangeItems(state.inventory, { [ingredient]: 1 }, item);
   if (failure) return failure;
   building.cookingTimer = VISUAL_TIMING.cook;
   const { x, y } = building;
@@ -102,6 +115,12 @@ export function damageBuilding(state, building, amount) {
   if (building.health > 0) return;
   state.buildings.splice(state.buildings.indexOf(building), 1);
   if (state.player.shelterId === building.id) state.player.shelterId = null;
+  building.storage?.slots.forEach((slot, index) => {
+    if (!slot) return;
+    const angle = index * 2.4;
+    dropItem(state, slot.item, slot.count, building.x + Math.cos(angle) * 12,
+      building.y + Math.sin(angle) * 12, slot.expiresAt);
+  });
   state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
 }
 
