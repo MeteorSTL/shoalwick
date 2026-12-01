@@ -173,7 +173,7 @@ game/src/shots.js              截圖場景 ?shot=cover|night|build|end（claude
 | 3 | 下雪天氣：體溫流失加快、地面積雪、腳印 | 4 天氣 | A | codex / gemini |
 | 6 | 陷阱 Snare：定身生物與野生動物數秒 | 2 深度 | A | codex / gemini |
 | 5 | 儲物箱 Sea Chest：存放物資（面板 UI） | 2 深度 | B | codex / gemini / claude |
-| 4 | 野生動物（岸雞、獠牙野豬、崖羊）＋圈養欄：肉、蛋、羊毛 | 2 深度、4 生物 | B | codex / gemini |
+| 4 | Shorefowl（霧濱水鳥）、Tusk Boar（獠牙野豬）與共用漂流木圈欄，提供肉和蛋 | 2 深度、4 生物 | B | codex / gemini |
 
 時程：**A 波 09:30 UTC** 完成並驗證 → 若確定比現版好，10:00 前重新投稿（趕第 2 輪）。
 **B 波 15:00 UTC** → 重拍截圖、再投稿。20:00 凍結，21:00 前最終投稿。

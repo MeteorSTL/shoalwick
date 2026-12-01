@@ -1,7 +1,9 @@
 import { STEP, WILDLIFE } from '../config.js';
 import { createRng } from '../rng.js';
 import { isWalkable, tileAt, tileCenter } from '../world/terrain.js';
-import { overlaps, updateSnared } from '../systems/building.js';
+import { overlaps } from '../systems/building.js';
+import { updateSnared } from '../systems/snare.js';
+import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
 
 export function replenishWildlife(state) {
@@ -29,6 +31,7 @@ export function replenishWildlife(state) {
         id: state.nextId++, kind, ...point, homeX: point.x, homeY: point.y, angle,
         radius: spec.radius, health: spec.health, maxHealth: spec.health, hitTimer: 0,
         snaredFor: 0, aiState: 'wander', turnAt: state.time.elapsed + 2,
+        tellTimer: 0, chargeFor: 0, chargeCooldown: 0,
       });
       missing -= 1;
     }
@@ -37,15 +40,21 @@ export function replenishWildlife(state) {
 
 export function updateAnimals(state) {
   for (const animal of state.animals) {
+    if (state.status !== 'playing') return;
     animal.hitTimer = Math.max(0, animal.hitTimer - STEP);
+    animal.chargeCooldown = Math.max(0, animal.chargeCooldown - STEP);
     if (updateSnared(state, animal)) {
       animal.aiState = 'snared';
+      animal.tellTimer = 0;
+      animal.chargeFor = 0;
       continue;
     }
     const spec = WILDLIFE[animal.kind];
     const awayX = animal.x - state.player.x;
     const awayY = animal.y - state.player.y;
-    const fleeing = Math.hypot(awayX, awayY) < 93;
+    const keeperDistance = Math.hypot(awayX, awayY);
+    if (spec.charge && updateBoarCharge(state, animal, spec.charge, keeperDistance)) continue;
+    const fleeing = keeperDistance < 93;
     animal.aiState = fleeing ? 'flee' : 'wander';
     if (fleeing) {
       animal.angle = Math.atan2(awayY, awayX);
@@ -62,4 +71,34 @@ export function updateAnimals(state) {
     if (moveBody(state, animal, dx, dy) || moveBody(state, animal, -dy, dx)) continue;
     moveBody(state, animal, dy, -dx);
   }
+}
+
+function updateBoarCharge(state, animal, tuning, keeperDistance) {
+  const { player } = state;
+  if (animal.tellTimer > 0) {
+    animal.tellTimer = Math.max(0, animal.tellTimer - STEP);
+    if (animal.tellTimer > 0) return true;
+    animal.chargeFor = tuning.duration;
+    animal.aiState = 'charge';
+    const { id, kind, x, y, angle } = animal;
+    state.events.push({ type: 'boarCharge', id, kind, x, y, angle });
+    return true;
+  }
+  if (animal.chargeFor > 0) {
+    animal.chargeFor = Math.max(0, animal.chargeFor - STEP);
+    const stride = tuning.speed * STEP;
+    const moved = moveBody(state, animal, Math.cos(animal.angle) * stride, Math.sin(animal.angle) * stride);
+    if (player.shelterId === null && Math.hypot(player.x - animal.x, player.y - animal.y) <= animal.radius + player.radius) {
+      damagePlayer(state, tuning.damage, animal.kind);
+      animal.chargeFor = 0;
+    }
+    if (!moved) animal.chargeFor = 0;
+    return true;
+  }
+  if (animal.chargeCooldown > 0 || keeperDistance > tuning.range || player.shelterId !== null) return false;
+  animal.angle = Math.atan2(player.y - animal.y, player.x - animal.x);
+  animal.tellTimer = tuning.windup;
+  animal.chargeCooldown = tuning.cooldown;
+  animal.aiState = 'windup';
+  return true;
 }

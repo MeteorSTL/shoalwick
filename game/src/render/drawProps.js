@@ -104,9 +104,7 @@ function drawLooseLoot(ctx, x, y, kind, elapsed, id) {
   ctx.translate(x, y + bob);
   ell(ctx, 0, 5 - bob, 7, 3.5, 0, 'rgba(10,16,20,0.34)');
   if (kind === 'egg') ell(ctx, 0, 0, 4.5, 5.8, 0.15, '#F5EFE0', '#7D6E56', 1.2);
-  else if (kind === 'wool') {
-    for (const [ox, oy] of [[-3, 1], [3, 1], [0, -2]]) circ(ctx, ox, oy, 4, '#EFECE4', '#8A8476', 1.1);
-  } else {
+  else {
     ell(ctx, 0, 0, 6.5, 4.2, -0.3, '#C9544B', '#541E1B', 1.2);
     circ(ctx, 2, -1, 1.8, '#F0DEC6');
   }

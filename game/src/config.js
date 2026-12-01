@@ -57,11 +57,10 @@ export const ITEMS = {
   hutKit: { label: 'Driftwood Hut Kit', stack: 2, building: 'hut' },
   snareKit: { label: 'Snare Kit', stack: 5, building: 'snare' },
   chestKit: { label: 'Sea Chest Kit', stack: 2, building: 'chest' },
-  penKit: { label: 'Stock Pen Kit', stack: 2, building: 'pen' },
+  penKit: { label: 'Driftwood Pen Kit', stack: 2, building: 'pen' },
   meat: { label: 'Raw Meat', stack: 8, hunger: 14 },
   cookedMeat: { label: 'Cooked Meat', stack: 8, hunger: 40, health: 10 },
   egg: { label: 'Egg', stack: 8, hunger: 15 },
-  wool: { label: 'Wool', stack: 8 },
 };
 
 export const RECIPES = {
@@ -74,7 +73,7 @@ export const RECIPES = {
   hut: { label: 'Driftwood Hut', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
   snare: { label: 'Snare', cost: { wood: 1, reed: 2 }, item: 'snareKit' },
   chest: { label: 'Sea Chest', cost: { wood: 3, stone: 1 }, item: 'chestKit' },
-  pen: { label: 'Stock Pen', cost: { wood: 4, reed: 3 }, item: 'penKit' },
+  pen: { label: 'Driftwood Pen', cost: { wood: 4, reed: 3 }, item: 'penKit' },
 };
 
 export const RESOURCES = {
@@ -98,9 +97,9 @@ export const BUILDINGS = {
 };
 
 export const WILDLIFE = {
-  chicken: { count: 4, radius: 8, health: 24, pace: 24, flee: 97, habitat: 'sand', drop: { meat: 1, egg: 1 }, product: 'egg', interval: 24 },
-  boar: { count: 3, radius: 13, health: 70, pace: 32, flee: 122, habitat: 'grass', drop: { meat: 3 }, product: 'meat', interval: 42 },
-  goat: { count: 3, radius: 11, health: 43, pace: 30, flee: 111, habitat: 'rock', drop: { meat: 1, wool: 2 }, product: 'wool', interval: 32 },
+  shorefowl: { count: 4, radius: 8, health: 24, pace: 24, flee: 97, habitat: 'sand', drop: { meat: 1 }, product: 'egg', interval: 24 },
+  boar: { count: 3, radius: 13, health: 70, pace: 32, flee: 122, habitat: 'grass', drop: { meat: 3 }, product: 'meat', interval: 42,
+    charge: { range: 72, windup: 0.38, duration: 0.52, speed: 207, damage: 14, cooldown: 4.2 } },
 };
 
 export const CREATURES = {

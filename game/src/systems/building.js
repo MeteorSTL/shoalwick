@@ -38,7 +38,7 @@ export function placeBuilding(state, item, x, y) {
   if (kind === 'chest') building.storage = createInventory(BUILDINGS.chest.slots, state.time.elapsed);
   if (kind === 'pen') {
     building.animals = [];
-    building.products = { egg: 0, meat: 0, wool: 0 };
+    building.products = { egg: 0, meat: 0 };
   }
   state.buildings.push(building);
   state.events.push({ type: 'build', kind, x, y });
@@ -122,17 +122,4 @@ export function damageBuilding(state, building, amount) {
       building.y + Math.sin(angle) * 12, slot.expiresAt);
   });
   state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
-}
-
-export function updateSnared(state, target) {
-  if (target.snaredFor > 0) {
-    target.snaredFor = Math.max(0, target.snaredFor - STEP);
-    if (target.snaredFor > 0) return true;
-  }
-  const trap = state.buildings.find((entry) => entry.armed && overlaps(entry, target.x, target.y, target.radius));
-  if (!trap) return false;
-  trap.armed = false;
-  target.snaredFor = BUILDINGS.snare.holdSeconds;
-  state.events.push({ type: 'snare', id: trap.id, targetId: target.id, kind: target.kind, x: trap.x, y: trap.y });
-  return true;
 }

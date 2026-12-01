@@ -114,7 +114,7 @@ export function actionAt(state, at) {
   const usable = state.resources.some((node) => node.remaining > 0 && under(node)) ||
     state.buildings.some((building) => under(building, building.radius)) ||
     (state.animals ?? []).some((animal) => animal.snaredFor > 0 && under(animal, animal.radius));
-  return { type: usable ? 'interact' : 'attack', x: at.x, y: at.y };
+  return { type: usable ? 'interact' : 'strike', x: at.x, y: at.y };
 }
 
 /** The kit item in the selected slot, or null when the slot holds no buildable kit. */

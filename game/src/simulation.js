@@ -58,8 +58,8 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
   if (changed && state.time.phase === 'dawn') disperseCreatures(state);
   if (state.creatures.length) updateCreatures(state);
   if (state.status === 'playing') {
-    updateAnimals(state);
     updatePens(state);
+    updateAnimals(state);
   }
   return state.events;
 }
@@ -68,7 +68,8 @@ function applyAction(state, action) {
   switch (action.type) {
     case 'select': return selectSlot(state.inventory, action.slot) ? null : 'invalidSlot';
     case 'interact': return interact(state, action.x, action.y);
-    case 'attack': return attackDirection(state, action.x, action.y);
+    case 'attack':
+    case 'strike': return attackDirection(state, action.x, action.y);
     case 'capture': return captureAnimal(state, action.targetId, action.penId);
     case 'transfer': return transferChest(state, action);
     case 'craft': return craft(state, action.recipe);

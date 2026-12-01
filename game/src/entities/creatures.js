@@ -2,7 +2,8 @@ import { BAIT, BUILDINGS, CREATURES, STEP, WAVE } from '../config.js';
 import { createRng } from '../rng.js';
 import { dropMistglass } from '../world/resources.js';
 import { isWalkable, tileCenter } from '../world/terrain.js';
-import { damageBuilding, overlaps, updateSnared } from '../systems/building.js';
+import { damageBuilding, overlaps } from '../systems/building.js';
+import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
 

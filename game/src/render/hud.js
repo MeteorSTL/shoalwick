@@ -90,9 +90,6 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       ell(ctx, 0, 0, 9.5, 6.2, -0.3, item === 'cookedMeat' ? '#B8622E' : '#CC544B', '#4A1D19', 1.4);
       circ(ctx, 3, -1, 2.5, item === 'cookedMeat' ? '#E8C59B' : '#F2E2CC');
       break;
-    case 'wool':
-      for (const [ox, oy] of [[-4, 2], [4, 2], [-3, -3], [3, -3], [0, 0]]) circ(ctx, ox, oy, 5, '#EFECE4', '#8A8476', 1.1);
-      break;
     case 'torch':
       ctx.rotate(0.45);
       ctx.lineCap = 'round';

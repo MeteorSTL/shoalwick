@@ -74,6 +74,7 @@ export function drawPauseScreen(ctx, view) {
 const CAUSES = {
   starvation: 'Hunger hollowed you out.',
   cold: 'The sea air froze the warmth from you.',
+  boar: 'A tusk boar caught you in its charge.',
   mistling: 'A mistling found the dark beside you.',
   lurker: 'A lurker broke through the night.',
 };
