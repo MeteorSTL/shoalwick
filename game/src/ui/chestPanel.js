@@ -12,13 +12,14 @@ export function chestLayout(view, chest) {
   const count = chest.storage.slots.length;
   const rows = Math.ceil(count / COLUMNS);
   const w = COLUMNS * SLOT + (COLUMNS - 1) * GAP + 24;
-  const h = rows * SLOT + (rows - 1) * GAP + 46;
-  const x = Math.round((view.width - w) / 2);
-  const y = view.height - 100 - h;
+  const h = rows * SLOT + (rows - 1) * GAP + 60;
+  // Docked under the camp-status card on the right, clear of the hotbar and its hint line.
+  const x = view.width - w - 16;
+  const y = 104;
   const slots = chest.storage.slots.map((_, index) => ({
     index,
     x: x + 12 + (index % COLUMNS) * (SLOT + GAP),
-    y: y + 34 + Math.floor(index / COLUMNS) * (SLOT + GAP),
+    y: y + 48 + Math.floor(index / COLUMNS) * (SLOT + GAP),
   }));
   return { x, y, w, h, slots };
 }
@@ -40,10 +41,9 @@ export function drawChestPanel(ctx, view, chest) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFD98A';
   ctx.fillText(chest.kind === 'hut' ? `HUT STORAGE · ${chest.storage.slots.length} SLOTS` : 'SEA CHEST', layout.x + 14, layout.y + 18);
-  ctx.textAlign = 'right';
   ctx.font = '12px "Trebuchet MS", "Segoe UI", sans-serif';
   ctx.fillStyle = '#CFE0DC';
-  ctx.fillText('Click to take · click hotbar to stow', layout.x + layout.w - 14, layout.y + 18);
+  ctx.fillText('Click a slot to take · click the hotbar to stow', layout.x + 14, layout.y + 36);
 
   for (const slot of layout.slots) {
     const stack = chest.storage.slots[slot.index];
