@@ -7,7 +7,7 @@ import { canPlaceBuilding } from './systems/building.js';
 import { hitTestHud } from './render/hud.js';
 import { screenToWorld } from './render/camera.js';
 import { reachableChest } from './systems/storage.js';
-import { hitChestPanel } from './ui/chestPanel.js';
+import { AUTO_FUEL_SWITCH, hitChestPanel } from './ui/chestPanel.js';
 
 /** Foods tried by E when the selected slot is not food: the most filling first. */
 const FOOD_ORDER = ['cookedMeat', 'cookedFish', 'driedFish', 'berries', 'egg', 'meat', 'fish'];
@@ -74,6 +74,10 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
   const chest = openChest(controls, state);
   for (const click of frame.clicks) {
     const inChest = chest ? hitChestPanel(view, chest, click.x, click.y) : null;
+    if (inChest === AUTO_FUEL_SWITCH) {
+      actions.push({ type: 'toggleAutoFuel', id: chest.id });
+      continue;
+    }
     if (inChest !== null) {
       const stack = inChest >= 0 ? chest.storage.slots[inChest] : null;
       if (stack) actions.push({ type: 'transfer', id: chest.id, direction: 'withdraw', slot: inChest, count: stack.count });

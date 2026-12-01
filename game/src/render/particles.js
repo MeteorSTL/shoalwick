@@ -16,9 +16,9 @@ export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
   sys.popups.push({ x, y, text, color, age: 0, life: 1.05 });
 }
 
-export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA', style = 'arc') {
+export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA', style = 'arc', arc = 0.65) {
   const life = style === 'pierce' ? 0.44 : style === 'thrust' ? 0.22 : style === 'punch' ? 0.14 : 0.18;
-  sys.slashes.push({ x, y, angle, radius, color, style, age: 0, life });
+  sys.slashes.push({ x, y, angle, radius, color, style, arc, age: 0, life });
 }
 
 function burst(sys, x, y, n, color, v0, v1, s0, s1, l0, l1, g = 0) {
@@ -46,7 +46,7 @@ export function ingestEvents(sys, state, cam = null) {
           burst(sys, p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 4, '#F5E8CE', 18, 46, 1.5, 2.8, 0.12, 0.22);
         } else if (ev.style === 'slash') {
           const color = ev.kind === 'glassSpear' ? '#8CF5EA' : '#EDF8FC';
-          addSlashArc(sys, ev.x, ev.y, a, ev.reach, color, 'arc');
+          addSlashArc(sys, ev.x, ev.y, a, ev.reach, color, 'arc', ev.arc);
         } else {
           // Spear / Glass Spear: directional triangular thrust (huge long-lasting cone on dash-pierce!)
           const glass = ev.kind === 'glassSpear';
@@ -223,7 +223,7 @@ function drawStrikeShape(ctx, s) {
     ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 5, s.angle - 0.62, s.angle + 0.62); ctx.stroke();
   } else {
     ctx.lineWidth = 4 * (1 - t * 0.5);
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - 0.65, s.angle + 0.65); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - s.arc, s.angle + s.arc); ctx.stroke();
   }
   ctx.restore();
 }

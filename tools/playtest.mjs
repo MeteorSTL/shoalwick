@@ -191,6 +191,11 @@ if (hut && chest) {
     const cell = chestLayout(VIEW, store).slots[stowed];
     if (cell) frame({ clicks: [{ x: cell.x + 20, y: cell.y + 20, button: 0 }] });
     check('clicking a store slot takes the stack back', countItem(state.inventory, 'reed') > 0);
+    // The AUTO-FUEL switch sits in the panel's top-right corner.
+    const panel = chestLayout(VIEW, store);
+    const before = Boolean(hut.autoFuel);
+    frame({ clicks: [{ x: panel.x + panel.w - 60, y: panel.y + 18, button: 0 }] });
+    check('the AUTO-FUEL switch toggles the hut', Boolean(hut.autoFuel) !== before);
   }
 }
 

@@ -24,10 +24,23 @@ export function chestLayout(view, chest) {
   return { x, y, w, h, slots };
 }
 
-/** The chest slot under (sx, sy), `-1` for the panel's frame, or null when the point is outside it. */
+/** The hut's AUTO-FUEL switch in the panel's top-right corner (huts only). */
+function autoFuelSwitch(layout) {
+  return { x: layout.x + layout.w - 108, y: layout.y + 8, w: 96, h: 20 };
+}
+
+/** Hit result for the AUTO-FUEL switch, distinct from any slot index. */
+export const AUTO_FUEL_SWITCH = -2;
+
+/**
+ * The chest slot under (sx, sy), AUTO_FUEL_SWITCH on a hut's switch, `-1` for the panel's frame,
+ * or null when the point is outside the panel.
+ */
 export function hitChestPanel(view, chest, sx, sy) {
   const layout = chestLayout(view, chest);
   if (sx < layout.x || sx > layout.x + layout.w || sy < layout.y || sy > layout.y + layout.h) return null;
+  const toggle = autoFuelSwitch(layout);
+  if (chest.kind === 'hut' && sx >= toggle.x && sx <= toggle.x + toggle.w && sy >= toggle.y && sy <= toggle.y + toggle.h) return AUTO_FUEL_SWITCH;
   const slot = layout.slots.find((entry) => sx >= entry.x && sx <= entry.x + SLOT && sy >= entry.y && sy <= entry.y + SLOT);
   return slot ? slot.index : -1;
 }
@@ -44,6 +57,23 @@ export function drawChestPanel(ctx, view, chest) {
   ctx.font = '12px "Trebuchet MS", "Segoe UI", sans-serif';
   ctx.fillStyle = '#CFE0DC';
   ctx.fillText('Click a slot to take · click the hotbar to stow', layout.x + 14, layout.y + 36);
+  if (chest.kind === 'hut') {
+    // AUTO-FUEL: fires and lanterns near the hut feed themselves driftwood from this store.
+    const on = Boolean(chest.autoFuel);
+    const toggle = autoFuelSwitch(layout);
+    ctx.fillStyle = on ? 'rgba(126, 217, 135, 0.22)' : 'rgba(9, 18, 24, 0.85)';
+    ctx.strokeStyle = on ? '#7ED987' : '#7C6340';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(toggle.x, toggle.y, toggle.w, toggle.h, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = 'bold 11px "Trebuchet MS", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = on ? '#BFF5C4' : '#B9C4C0';
+    ctx.fillText(`AUTO-FUEL ${on ? 'ON' : 'OFF'}`, toggle.x + toggle.w / 2, toggle.y + toggle.h / 2 + 1);
+    ctx.textAlign = 'left';
+  }
 
   for (const slot of layout.slots) {
     const stack = chest.storage.slots[slot.index];
