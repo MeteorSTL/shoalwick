@@ -18,6 +18,8 @@ const VIEW = { width: 1280, height: 720 };
 /** Longest real time one frame may simulate, so a tab woken from sleep does not fast-forward a night. */
 const MAX_FRAME = 0.25;
 const BEST_KEY = 'shoalwick.best';
+/** Seconds the world freezes when a blow lands (hit-stop), by how hard it was. */
+const HITSTOP = { hit: 0.05, pierce: 0.12, boss: 0.3 };
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -68,6 +70,10 @@ function absorbEvents(run, events) {
     else if (event.type === 'gather') tally.gathered += event.count ?? 1;
     else if (event.type === 'kill') tally.felled += 1;
     else if (event.type === 'phase') statusLine.textContent = `Day ${event.day}, ${event.phase}.`;
+    // Hit-stop: the world holds still for a beat when a blow lands, longest for a dash-pierce.
+    if (event.type === 'pierce') game.hitstop = Math.max(game.hitstop, HITSTOP.pierce);
+    else if (event.type === 'hit') game.hitstop = Math.max(game.hitstop, event.pierce ? HITSTOP.pierce : HITSTOP.hit);
+    else if (event.type === 'kill' && event.kind === 'wickeater') game.hitstop = Math.max(game.hitstop, HITSTOP.boss);
   }
   noteChestEvents(run.controls, events);
   ingestEvents(run.fx, state, run.camera);
@@ -77,7 +83,7 @@ function absorbEvents(run, events) {
 function startGame() {
   const run = newRun(game.seed);
   game.seed = (game.seed * 1103515245 + 12345) >>> 0;
-  Object.assign(game, { run, screen: 'play', accumulator: 0, pending: [] });
+  Object.assign(game, { run, screen: 'play', accumulator: 0, pending: [], hitstop: 0 });
   statusLine.textContent = 'Day 1. Gather driftwood and stone before dusk.';
 }
 
@@ -92,6 +98,13 @@ function updatePlay(dt) {
   }
   // Actions from a frame that ran no step wait for the next step rather than vanish.
   let queued = [...game.pending, ...collectActions(run.controls, frame, input, run.state, run.camera, VIEW, dt)];
+  if (game.hitstop > 0) {
+    // Frozen on impact: input queues up and the camera keeps shaking, but no step runs.
+    game.hitstop = Math.max(0, game.hitstop - dt);
+    game.pending = queued;
+    updateCamera(run.camera, run.state, VIEW.width, VIEW.height, dt, input.pointer.inside ? input.pointer : null);
+    return;
+  }
   game.accumulator = Math.min(game.accumulator + dt, MAX_FRAME);
   while (game.accumulator >= STEP) {
     const events = stepSimulation(run.state, { ...readMovement(input), actions: queued });
@@ -164,7 +177,7 @@ const input = createInput(canvas, VIEW);
 const audio = createAudio();
 // Browsers start sound only after a gesture: the first key or click opens the audio context.
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => unlockAudio(audio), { capture: true });
-const game = { screen: 'title', clock: 0, accumulator: 0, seed: DEFAULT_SEED, overAt: 0, pending: [], run: null };
+const game = { screen: 'title', clock: 0, accumulator: 0, seed: DEFAULT_SEED, overAt: 0, pending: [], run: null, hitstop: 0 };
 
 if (shot) {
   const { renderShot } = await import('./shots.js');
