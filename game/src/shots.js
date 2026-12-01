@@ -248,7 +248,19 @@ const snowySeed = (seed, day) => seedWithWeather(seed, day, 'snow');
  */
 function craftScene(seed, view) {
   const d = settle(createDirector(snowySeed(seed, 2), view));
-  waitUntil(d, at(2, 'day', 0.75));
+  waitUntil(d, at(2, 'day', 0.45));
+  // Walk out to the ruined lighthouse on the rocks and rebuild it (mistglass, stone, driftwood),
+  // then make camp in its lee: by dusk its lamp turns and its beam sweeps the snow.
+  const tower = d.state.buildings.find((building) => building.kind === 'lighthouse');
+  if (tower) {
+    const { spawn } = d.state.world;
+    const away = Math.hypot(tower.x - spawn.x, tower.y - spawn.y) || 1;
+    walkTo(d, tower.x - (tower.x - spawn.x) / away * 70, tower.y - (tower.y - spawn.y) / away * 70, 1500);
+    stock(d.state, 'mistglass', 2);
+    stock(d.state, 'stone', 4);
+    stock(d.state, 'wood', 6);
+    for (let press = 0; press < 4 && !tower.repaired; press += 1) step(d, { actions: [{ type: 'repairLighthouse' }] });
+  }
   craftAndPlace(d, 'hut', -58, -50);
   craftAndPlace(d, 'chest', 0, -22);
   craftAndPlace(d, 'snare', 66, 30);
