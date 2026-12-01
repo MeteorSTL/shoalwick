@@ -1,4 +1,4 @@
-import { BUILDINGS, ITEMS, STEP, SURVIVOR, WARMTH } from '../config.js';
+import { BUILDINGS, ITEMS, RECOVERY, STEP, SURVIVOR, WARMTH } from '../config.js';
 import { removeItem, selectedItem } from './inventory.js';
 
 export function updateSurvival(state) {
@@ -9,7 +9,14 @@ export function updateSurvival(state) {
   const starvation = player.hunger === 0 ? SURVIVOR.starvationPerSecond : 0;
   const cold = player.warmth === 0 ? WARMTH.damagePerSecond : 0;
   player.health = Math.max(0, player.health - (starvation + cold) * STEP);
-  if (player.health === 0) die(state, starvation ? 'starvation' : 'cold');
+  if (player.health === 0) {
+    die(state, starvation ? 'starvation' : 'cold');
+    return;
+  }
+  if (player.hurtFor === 0 && player.hunger >= RECOVERY.minHunger && player.warmth >= RECOVERY.minWarmth) {
+    const rate = player.shelterId === null ? RECOVERY.rate : RECOVERY.shelterRate;
+    player.health = Math.min(SURVIVOR.maxHealth, player.health + rate * STEP);
+  }
 }
 
 function warmthRate(state) {
@@ -33,12 +40,15 @@ export function eat(state) {
   const { inventory, player } = state;
   const item = selectedItem(inventory);
   const food = ITEMS[item];
-  if (!food?.hunger) return 'selectFood';
-  if (player.hunger >= SURVIVOR.maxHunger && (!food.health || player.health >= SURVIVOR.maxHealth)) return 'alreadyFull';
+  if (!food?.hunger && !food?.health) return 'selectFood';
+  const hunger = Math.min(food.hunger ?? 0, SURVIVOR.maxHunger - player.hunger);
+  const health = Math.min(food.health ?? 0, SURVIVOR.maxHealth - player.health);
+  if (hunger === 0 && health === 0) return food.hunger ? 'alreadyFull' : 'alreadyHealthy';
   removeItem(inventory, item);
-  player.hunger = Math.min(SURVIVOR.maxHunger, player.hunger + food.hunger);
-  player.health = Math.min(SURVIVOR.maxHealth, player.health + (food.health ?? 0));
-  state.events.push({ type: 'eat', item });
+  player.hunger += hunger;
+  player.health += health;
+  if (food.hunger) state.events.push({ type: 'eat', item, hunger });
+  if (health > 0) state.events.push({ type: 'heal', item, amount: health, x: player.x, y: player.y });
   return null;
 }
 

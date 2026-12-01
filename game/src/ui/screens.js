@@ -77,6 +77,7 @@ const CAUSES = {
   boar: 'A tusk boar caught you in its charge.',
   mistling: 'A mistling found the dark beside you.',
   lurker: 'A lurker broke through the night.',
+  wickeater: 'The Wickeater ended your watch.',
 };
 
 /** `tally` = { day, nights, built, felled, gathered, cause, best }. */

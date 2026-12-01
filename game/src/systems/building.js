@@ -35,6 +35,7 @@ export function placeBuilding(state, item, x, y) {
   removeItem(state.inventory, item);
   const building = { id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 };
   if (kind === 'snare') building.armed = true;
+  if (kind === 'stakeBed') building.readyAt = state.time.elapsed;
   if (kind === 'chest') building.storage = createInventory(BUILDINGS.chest.slots, state.time.elapsed);
   if (kind === 'pen') {
     building.animals = [];

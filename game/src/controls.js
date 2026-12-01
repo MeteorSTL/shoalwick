@@ -9,7 +9,7 @@ import { reachableChest } from './systems/storage.js';
 import { hitChestPanel } from './ui/chestPanel.js';
 
 /** Foods tried by E when the selected slot is not food: the most filling first. */
-const FOOD_ORDER = ['cookedFish', 'driedFish', 'berries', 'fish'];
+const FOOD_ORDER = ['cookedMeat', 'cookedFish', 'driedFish', 'berries', 'egg', 'meat', 'fish'];
 /** Seconds between repeated gathers or strikes while the left button is held. */
 const HOLD_REPEAT = 0.3;
 
@@ -140,7 +140,8 @@ export function buildPreview(state, item, at) {
 /** E: eat the selected food, else the most filling food in the bag, then reselect the old slot. */
 function eatActions(state) {
   const { slots, selected } = state.inventory;
-  if (ITEMS[slots[selected]?.item]?.hunger) return [{ type: 'eat' }];
+  const item = ITEMS[slots[selected]?.item];
+  if (item?.hunger || item?.health) return [{ type: 'eat' }];
   for (const food of FOOD_ORDER) {
     const slot = slots.findIndex((entry) => entry?.item === food);
     if (slot >= 0) return [{ type: 'select', slot }, { type: 'eat' }, { type: 'select', slot: selected }];

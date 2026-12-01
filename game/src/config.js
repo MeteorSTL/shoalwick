@@ -26,6 +26,7 @@ export const PHASES = [
 
 export const FOG = { outerRadius: 760, innerRadius: 140 };
 export const WAVE = { duskProgress: 0.64, fogBand: 55, minDistance: 135, preferredDistance: 390 };
+export const RECOVERY = { minHunger: 60, minWarmth: 55, rate: 0.6, shelterRate: 1.5 };
 export const VISUAL_TIMING = { gather: 0.20, swing: 0.22, hit: 0.18, cook: 1.2 };
 export const WARMTH = {
   max: 100,
@@ -61,19 +62,23 @@ export const ITEMS = {
   meat: { label: 'Raw Meat', stack: 8, hunger: 14 },
   cookedMeat: { label: 'Cooked Meat', stack: 8, hunger: 40, health: 10 },
   egg: { label: 'Egg', stack: 8, hunger: 15 },
+  poultice: { label: 'Kelp Poultice', stack: 5, health: 24 },
+  stakeBedKit: { label: 'Stake Bed Kit', stack: 4, building: 'stakeBed' },
 };
 
 export const RECIPES = {
-  campfire: { label: 'Campfire', cost: { wood: 3, stone: 2 }, item: 'campfireKit' },
-  torch: { label: 'Torch', cost: { wood: 1, reed: 1 }, item: 'torch' },
-  spear: { label: 'Spear', cost: { wood: 2, stone: 1 }, item: 'spear' },
-  palisade: { label: 'Palisade', cost: { wood: 2 }, item: 'palisadeKit' },
-  lantern: { label: 'Lantern Post', cost: { stone: 2, mistglass: 1 }, item: 'lanternKit' },
-  dryingRack: { label: 'Drying Rack', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
-  hut: { label: 'Driftwood Hut', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
-  snare: { label: 'Snare', cost: { wood: 1, reed: 2 }, item: 'snareKit' },
-  chest: { label: 'Sea Chest', cost: { wood: 3, stone: 1 }, item: 'chestKit' },
-  pen: { label: 'Driftwood Pen', cost: { wood: 4, reed: 3 }, item: 'penKit' },
+  campfire: { label: 'Campfire', group: 'shelter', cost: { wood: 3, stone: 2 }, item: 'campfireKit' },
+  torch: { label: 'Torch', group: 'supplies', cost: { wood: 1, reed: 1 }, item: 'torch' },
+  spear: { label: 'Spear', group: 'supplies', cost: { wood: 2, stone: 1 }, item: 'spear' },
+  palisade: { label: 'Palisade', group: 'defense', cost: { wood: 2 }, item: 'palisadeKit' },
+  lantern: { label: 'Lantern Post', group: 'shelter', cost: { stone: 2, mistglass: 1 }, item: 'lanternKit' },
+  dryingRack: { label: 'Drying Rack', group: 'supplies', cost: { wood: 3, reed: 2 }, item: 'dryingRackKit' },
+  hut: { label: 'Driftwood Hut', group: 'shelter', cost: { wood: 5, reed: 3, stone: 2 }, item: 'hutKit' },
+  snare: { label: 'Snare', group: 'defense', cost: { wood: 1, reed: 2 }, item: 'snareKit' },
+  chest: { label: 'Sea Chest', group: 'supplies', cost: { wood: 3, stone: 1 }, item: 'chestKit' },
+  pen: { label: 'Driftwood Pen', group: 'supplies', cost: { wood: 4, reed: 3 }, item: 'penKit' },
+  poultice: { label: 'Kelp Poultice', group: 'supplies', cost: { reed: 1, berries: 2 }, item: 'poultice' },
+  stakeBed: { label: 'Stake Bed', group: 'defense', cost: { wood: 3, stone: 1 }, item: 'stakeBedKit' },
 };
 
 export const RESOURCES = {
@@ -94,6 +99,7 @@ export const BUILDINGS = {
   snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
   chest: { radius: 16, health: 100, slots: 12 },
   pen: { radius: 34, health: 125, passable: true, capacity: 3, productLimit: 6, captureReach: 128 },
+  stakeBed: { radius: 15, health: 6, passable: true, damage: 24, cooldown: 1.4, slowSeconds: 2.2, speedFactor: 0.55 },
 };
 
 export const WILDLIFE = {
@@ -103,8 +109,9 @@ export const WILDLIFE = {
 };
 
 export const CREATURES = {
-  mistling: { radius: 10, health: 35, speed: 64, damage: 12, interval: 1.05 },
-  lurker: { radius: 17, health: 90, speed: 44, damage: 22, interval: 1.45, slamWindup: 0.42 },
+  mistling: { radius: 10, health: 35, speed: 64, damage: 12, interval: 1.05, slamWindup: 0.22, siegeScale: 0.35 },
+  lurker: { radius: 17, health: 90, speed: 44, damage: 22, interval: 1.45, slamWindup: 0.42, siegeScale: 1 },
+  wickeater: { radius: 26, health: 300, speed: 49, damage: 35, interval: 1.65, slamWindup: 0.72, siegeScale: 1.3 },
 };
 
 export const COMBAT = {

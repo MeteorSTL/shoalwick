@@ -332,6 +332,24 @@ function drawPen(ctx, b, elapsed) {
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - ry - 10, 38, b.health / b.maxHealth, '#E66B4C');
 }
 
+function drawStakeBed(ctx, b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  rrect(ctx, -14, -10, 28, 20, 4, 'rgba(10,16,18,0.34)');
+  rrect(ctx, -13, -9, 26, 18, 3, '#5E4228', '#2A1B0E', 1.4);
+  line(ctx, -11, -3, 11, -3, '#3D2816', 1.2);
+  line(ctx, -11, 3, 11, 3, '#3D2816', 1.2);
+  // Nine sharpened salt-bleached wooden stakes pointing skyward
+  for (const sy of [-5, 1, 7]) {
+    for (const sx of [-8, 0, 8]) {
+      poly(ctx, [[sx - 2.6, sy + 1], [sx, sy - 7.5], [sx + 2.6, sy + 1]], '#9A7249', '#2E1D0E', 1.1);
+      poly(ctx, [[sx - 1.2, sy - 3], [sx, sy - 7.2], [sx + 0.8, sy - 3]], '#EDD5AA');
+    }
+  }
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 16, 26, b.health / b.maxHealth, '#E66B4C');
+}
+
 function drawOneBuilding(ctx, b, state, elapsed) {
   if (b.kind === 'campfire') drawCampfire(ctx, b, elapsed);
   else if (b.kind === 'palisade') drawPalisade(ctx, b);
@@ -339,6 +357,7 @@ function drawOneBuilding(ctx, b, state, elapsed) {
   else if (b.kind === 'dryingRack') drawDryingRack(ctx, b, elapsed);
   else if (b.kind === 'hut') drawHut(ctx, b, state);
   else if (b.kind === 'snare') drawSnare(ctx, b);
+  else if (b.kind === 'stakeBed' || b.kind === 'spikes') drawStakeBed(ctx, b);
   else if (b.kind === 'chest') drawChest(ctx, b);
   else if (b.kind === 'pen') drawPen(ctx, b, elapsed);
 }

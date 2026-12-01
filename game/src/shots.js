@@ -54,9 +54,11 @@ function craftAndPlace(director, recipe, dx, dy) {
   for (const [item, count] of Object.entries(RECIPES[recipe].cost)) stock(state, item, count);
   step(director, { actions: [{ type: 'craft', recipe }] });
   const kit = RECIPES[recipe].item;
-  for (let turn = 0; turn < 12; turn += 1) {
-    const angle = Math.atan2(dy, dx) + (turn % 2 ? 1 : -1) * Math.ceil(turn / 2) * 0.35;
-    const distance = Math.hypot(dx, dy);
+  // Try the asked-for spot first, then nearby bearings, then a step closer or farther.
+  for (let turn = 0; turn < 36; turn += 1) {
+    const bearing = turn % 12;
+    const angle = Math.atan2(dy, dx) + (bearing % 2 ? 1 : -1) * Math.ceil(bearing / 2) * 0.35;
+    const distance = Math.min(80, Math.hypot(dx, dy) * [1, 0.75, 1.2][Math.floor(turn / 12)]);
     const x = state.player.x + Math.cos(angle) * distance;
     const y = state.player.y + Math.sin(angle) * distance;
     const events = step(director, { actions: [{ type: 'build', item: kit, x, y }] });
@@ -318,13 +320,59 @@ function ranchScene(seed, view) {
   return d;
 }
 
-const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene, ranch: ranchScene };
+/**
+ * Boss: the fifth night, when the Wickeater climbs out of the fog with its escort. The keeper has
+ * ringed the fire with stake beds and palisades and stands at the edge of the light, spear raised.
+ */
+function bossScene(seed, view) {
+  const d = settle(createDirector(seed, view));
+  waitUntil(d, at(5, 'dusk', 0.2));
+  const { state } = d;
+  craftAndPlace(d, 'hut', -24, -74);
+  for (const [dx, dy] of [[52, -34], [60, 8], [46, 46]]) craftAndPlace(d, 'stakeBed', dx, dy);
+  for (const [dx, dy] of [[-54, 28], [-58, -18]]) craftAndPlace(d, 'palisade', dx, dy);
+  stock(state, 'spear', 1);
+  stock(state, 'wood', 6);
+  select(d, 'spear');
+  waitUntil(d, (s) => s.creatures.some((creature) => creature.kind === 'wickeater'));
+  const boss = () => state.creatures.find((creature) => creature.kind === 'wickeater');
+  d.recording = true;
+  snapCamera(d.camera, state, view.width, view.height);
+  // Let the wave close in on the light, the camera leaning toward the boss as it would in play.
+  for (let tick = 0; tick < 300 && boss(); tick += 1) {
+    const target = boss();
+    const at = { x: view.width / 2 + Math.sign(target.x - state.player.x) * 300, y: view.height / 2 + Math.sign(target.y - state.player.y) * 140 };
+    d.pointer = at;
+    step(d, { actions: keepAlive(d) });
+    if (Math.hypot(target.x - state.player.x, target.y - state.player.y) < 190) break;
+  }
+  const target = boss();
+  if (target) {
+    step(d, { actions: [{ type: 'strike', x: target.x, y: target.y }] });
+    // Frame the keeper and the boss together: the camera leans halfway toward it.
+    const dx = target.x - state.player.x;
+    const dy = target.y - state.player.y;
+    snapCamera(d.camera, state, view.width, view.height, dx * 0.45, dy * 0.45);
+    d.recording = false;
+    d.framed = true;
+    for (let tick = 0; tick < 8; tick += 1) {
+      step(d);
+      ingestEvents(d.fx, state, null);
+      updateParticles(d.fx, state, STEP);
+    }
+    return d;
+  }
+  record(d, 8);
+  return d;
+}
+
+const SCENES = { cover: coverScene, day: dayScene, craft: craftScene, storm: stormScene, ranch: ranchScene, boss: bossScene };
 
 /** Plays scene `name` with `seed` and draws its last frame onto `ctx` at the logical `view` size. */
 export function renderShot(ctx, view, name, seed) {
   const scene = SCENES[name] ?? SCENES.cover;
   const director = scene(seed, view);
-  if (!director.recording) snapCamera(director.camera, director.state, view.width, view.height);
+  if (!director.recording && !director.framed) snapCamera(director.camera, director.state, view.width, view.height);
   const cache = createSceneCache(director.state);
   drawScene(ctx, view, director.state, director.camera, cache, director.fx, director.controls);
   return director;

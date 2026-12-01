@@ -12,14 +12,24 @@ const RECIPE_HINTS = {
   campfire: 'Light + Cook',
   torch: 'Mobile Light',
   spear: 'Long-Reach Strike',
-  palisade: 'Blocks Lurkers',
+  palisade: 'Blocks Threats',
   lantern: 'Wide Safe Light',
   dryingRack: 'Dries Raw Fish',
   hut: 'Shelter + Warmth',
   snare: 'Roots Threats',
+  stakeBed: 'Damages + Slows',
+  spikes: 'Damages + Slows',
+  poultice: 'Restores Health',
+  kelpPoultice: 'Restores Health',
   chest: 'Stores Supplies',
   pen: 'Houses Livestock',
 };
+
+const CRAFT_GROUPS = [
+  { key: 'shelter', label: 'SHELTER & LIGHT' },
+  { key: 'defense', label: 'TRAPS & DEFENSE' },
+  { key: 'supplies', label: 'TOOLS & SUPPLIES' },
+];
 
 export function drawBrassPanel(ctx, x, y, w, h, radius = 8) {
   ctx.save();
@@ -142,6 +152,23 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       ell(ctx, 0, 1, 9.5, 6.5, 0, null, '#D4B982', 2.2);
       circ(ctx, 0, 1, 5.5, null, '#B88B4A', 1.6);
       break;
+    case 'stakeBedKit':
+    case 'stakeBed':
+    case 'spikesKit':
+    case 'spikes':
+      rrect(ctx, -10, -5, 20, 12, 2, '#5E4228', '#2A1B0E', 1.2);
+      for (const sx of [-6, 0, 6]) {
+        poly(ctx, [[sx - 2.4, 3], [sx, -8], [sx + 2.4, 3]], '#A87E52', '#2E1D0E', 1);
+      }
+      break;
+    case 'poultice':
+    case 'kelpPoultice':
+      ell(ctx, 0, 1, 9, 8, 0, '#3D7D58', '#173824', 1.4);
+      line(ctx, -7, 1, 7, 1, '#DEC078', 2);
+      ctx.fillStyle = '#ED584A';
+      ctx.fillRect(-1.6, -4, 3.2, 8.5);
+      ctx.fillRect(-4.2, -1.3, 8.4, 3.2);
+      break;
     case 'chestKit':
     case 'chest':
       rrect(ctx, -9, -6, 18, 13, 2, '#7A5230', '#2E1D0E', 1.4);
@@ -160,6 +187,38 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
   ctx.restore();
 }
 
+function buildCraftRows(x, topY, w) {
+  const all = Object.keys(RECIPES);
+  const grouped = CRAFT_GROUPS.map((g) => ({
+    label: g.label,
+    ids: all.filter((id) => (RECIPES[id].group || 'supplies') === g.key),
+  }));
+
+  const totalRecipes = all.length;
+  const rowH = totalRecipes > 10 ? 32 : totalRecipes > 7 ? 36 : 44;
+  const groupH = 16;
+  const headerH = 26;
+  const rows = [];
+  const recipeIds = [];
+  const recipeRects = {};
+  let y = topY + headerH;
+
+  for (const g of grouped) {
+    if (!g.ids.length) continue;
+    rows.push({ kind: 'header', label: g.label, x: x + 10, y, w: w - 20, h: groupH });
+    y += groupH;
+    for (const id of g.ids) {
+      const rect = { kind: 'recipe', id, x: x + 10, y, w: w - 20, h: rowH };
+      rows.push(rect);
+      recipeIds.push(id);
+      recipeRects[id] = rect;
+      y += rowH;
+    }
+  }
+
+  return { x, y: topY, w, h: (y - topY) + 8, headerH, rowH, groupH, rows, recipeIds, recipeRects };
+}
+
 export function getHudLayout(viewWidth, viewHeight, state) {
   const slotSize = 54;
   const slotGap = 6;
@@ -172,10 +231,7 @@ export function getHudLayout(viewWidth, viewHeight, state) {
   const vitals = { x: 16, y: 14, w: 252, h: hasWarmth ? 108 : 80 };
   const clock = { x: Math.round((viewWidth - 266) * 0.5), y: 14, w: 266, h: 60 };
   const camp = { x: viewWidth - 258, y: 14, w: 242, h: 78 };
-
-  const recipeIds = Object.keys(RECIPES);
-  const craftRowH = recipeIds.length > 7 ? 42 : 48;
-  const craft = { x: 16, y: vitals.y + vitals.h + 10, w: 380, h: 38 + recipeIds.length * craftRowH + 8, rowH: craftRowH, recipeIds };
+  const craft = buildCraftRows(16, vitals.y + vitals.h + 8, 382);
 
   const slots = Array.from({ length: INVENTORY_SLOTS }, (_, i) => ({
     index: i, x: hotbarX + 9 + i * (slotSize + slotGap), y: hotbarY + 9, w: slotSize, h: slotSize,
@@ -192,8 +248,10 @@ export function hitTestHud(sx, sy, state, viewWidth, viewHeight, ui = {}) {
   if (ui.craftOpen) {
     const c = layout.craft;
     if (sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h) {
-      const idx = Math.floor((sy - (c.y + 36)) / c.rowH);
-      return idx >= 0 && idx < c.recipeIds.length ? { kind: 'recipe', recipe: c.recipeIds[idx] } : { kind: 'panel' };
+      for (const row of c.rows) {
+        if (row.kind === 'recipe' && sy >= row.y && sy <= row.y + row.h) return { kind: 'recipe', recipe: row.id };
+      }
+      return { kind: 'panel' };
     }
   }
   return null;
@@ -337,7 +395,11 @@ function getSelectedHint(slot, elapsed) {
   }
   if (slot.item === 'meat') return `${name} — Click Fire to Cook · [E] Eat`;
   if (slot.item === 'torch') return `${name} — Press [T] to Light Torch`;
-  if (def?.hunger) return `${name} — Press [E] to Eat (+${def.hunger} Hunger)`;
+  if (def?.health && !def?.hunger) return `${name} — Press [E] to Heal (+${def.health} Health)`;
+  if (def?.hunger) {
+    const heal = def.health ? ` · +${def.health} Health` : '';
+    return `${name} — Press [E] to Eat (+${def.hunger} Hunger${heal})`;
+  }
   if (slot.item === 'spear') return `${name} — Equipped (LMB to Strike)`;
   return `${name} — Press [C] to Craft`;
 }
@@ -390,56 +452,93 @@ function drawHotbar(ctx, state, layout) {
 
 function drawCraftDrawer(ctx, state, rect) {
   drawBrassPanel(ctx, rect.x, rect.y, rect.w, rect.h);
-  const compact = rect.rowH <= 42;
+  const tight = rect.rowH <= 34;
   ctx.save();
-  ctx.font = `bold 14px ${FONT_SERIF}`;
+  ctx.font = `bold 13px ${FONT_SERIF}`;
   ctx.fillStyle = '#FFE4A8';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 20);
+  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 15);
 
-  let y = rect.y + 36;
-  for (const id of rect.recipeIds) {
+  for (const row of rect.rows) {
+    if (row.kind === 'header') {
+      ctx.font = `10px ${FONT_UI}`;
+      ctx.fillStyle = '#D9B166';
+      ctx.textAlign = 'left';
+      ctx.fillText(row.label, row.x + 4, row.y + row.h * 0.5 + 1);
+      line(ctx, row.x + ctx.measureText(row.label).width + 10, row.y + row.h * 0.5 + 1, row.x + row.w - 2, row.y + row.h * 0.5 + 1, 'rgba(186,141,75,0.35)', 1);
+      continue;
+    }
+    const id = row.id;
     const recipe = RECIPES[id];
     const ok = canCraft(state.inventory, id);
-    const bh = rect.rowH - 5;
-    rrect(ctx, rect.x + 10, y, rect.w - 20, bh, 6, ok ? 'rgba(34,56,46,0.88)' : 'rgba(18,28,36,0.78)', ok ? '#7EC98A' : '#3E4C57', 1.2);
-    drawItemIcon(ctx, recipe.item, rect.x + 30, y + bh * 0.5, compact ? 22 : 25);
+    const bh = row.h - 4;
+    const y = row.y;
+    rrect(ctx, row.x, y, row.w, bh, 5, ok ? 'rgba(34,56,46,0.88)' : 'rgba(18,28,36,0.78)', ok ? '#7EC98A' : '#3E4C57', 1.1);
+    drawItemIcon(ctx, recipe.item, row.x + 18, y + bh * 0.5, tight ? 19 : 22);
 
-    ctx.font = `${compact ? 12 : 13}px ${FONT_UI}`;
+    ctx.font = `${tight ? 11 : 12}px ${FONT_UI}`;
     ctx.fillStyle = ok ? '#FFF5DC' : '#9AAAB5';
     ctx.textAlign = 'left';
-    ctx.fillText(recipe.label, rect.x + 52, y + (compact ? 11 : 14));
-    ctx.font = `${compact ? 10 : 11}px ${FONT_UI}`;
+    ctx.fillText(recipe.label, row.x + 38, y + (tight ? 9.5 : 11.5));
+    ctx.font = `${tight ? 9 : 10}px ${FONT_UI}`;
     ctx.fillStyle = '#9BB2BD';
-    ctx.fillText(RECIPE_HINTS[id] || '', rect.x + 52, y + (compact ? 24 : 30));
+    ctx.fillText(RECIPE_HINTS[id] || '', row.x + 38, y + (tight ? 20.5 : 23.5));
 
     const costList = Object.entries(recipe.cost);
     const stacked = costList.length >= 3;
-    const pillH = stacked ? 15 : 20;
-    ctx.font = `${stacked ? 10 : 11}px ${FONT_UI}`;
+    const pillH = stacked ? 13 : tight ? 17 : 19;
+    ctx.font = `${stacked || tight ? 9.5 : 10.5}px ${FONT_UI}`;
     const drawPillRow = (entries, py) => {
-      let cx = rect.x + rect.w - 14;
+      let cx = row.x + row.w - 6;
       for (const [mat, need] of entries.slice().reverse()) {
         const have = countItem(state.inventory, mat);
         const tag = mat === 'mistglass' ? 'Glass' : mat.charAt(0).toUpperCase() + mat.slice(1);
         const txt = `${tag} ${have}/${need}`;
-        const pw = Math.ceil(ctx.measureText(txt).width) + (stacked ? 10 : 12);
+        const pw = Math.ceil(ctx.measureText(txt).width) + (stacked ? 8 : 10);
         const px = cx - pw;
-        rrect(ctx, px, py, pw, pillH, 4, have >= need ? 'rgba(30,62,42,0.9)' : 'rgba(66,26,26,0.88)',
+        rrect(ctx, px, py, pw, pillH, 3.5, have >= need ? 'rgba(30,62,42,0.9)' : 'rgba(66,26,26,0.88)',
           have >= need ? 'rgba(126,206,140,0.7)' : 'rgba(232,118,108,0.65)', 1);
         ctx.textAlign = 'center';
         ctx.fillStyle = have >= need ? '#96F0A6' : '#F5938A';
         ctx.fillText(txt, px + pw * 0.5, py + pillH * 0.5 + 0.5);
-        cx = px - 5;
+        cx = px - 4;
       }
     };
     if (stacked) {
-      drawPillRow(costList.slice(0, 2), y + 3);
-      drawPillRow(costList.slice(2), y + 20);
+      drawPillRow(costList.slice(0, 2), y + 1.5);
+      drawPillRow(costList.slice(2), y + pillH + 2.5);
     } else {
       drawPillRow(costList, y + Math.round((bh - pillH) * 0.5));
     }
-    y += rect.rowH;
+  }
+  ctx.restore();
+}
+
+function drawBossBar(ctx, state, viewW, clockRect) {
+  const boss = state.creatures.find((c) => c.kind === 'wickeater' || c.boss);
+  if (!boss) return;
+  const w = 360;
+  const h = 38;
+  const x = Math.round((viewW - w) * 0.5);
+  const y = clockRect.y + clockRect.h + 8;
+  const ratio = Math.max(0, Math.min(1, boss.health / Math.max(1, boss.maxHealth)));
+
+  drawBrassPanel(ctx, x, y, w, h, 7);
+  ctx.save();
+  ctx.font = `bold 12px ${FONT_SERIF}`;
+  ctx.fillStyle = '#FFD480';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('THE WICKEATER', x + 14, y + 12);
+  ctx.font = `11px ${FONT_UI}`;
+  ctx.fillStyle = '#FFC2D1';
+  ctx.textAlign = 'right';
+  ctx.fillText(`${Math.ceil(boss.health)} / ${boss.maxHealth}`, x + w - 14, y + 12);
+
+  rrect(ctx, x + 12, y + 21, w - 24, 10, 3, '#0B0610', '#8C3554', 1);
+  if (ratio > 0) {
+    const g = ctx.createLinearGradient(x + 12, y, x + w - 12, y);
+    g.addColorStop(0, '#B82556'); g.addColorStop(0.65, '#E83F6F'); g.addColorStop(1, '#FF9E44');
+    rrect(ctx, x + 13, y + 22, Math.max(4, (w - 26) * ratio), 8, 2, g);
   }
   ctx.restore();
 }
@@ -448,6 +547,7 @@ export function drawHud(ctx, state, viewWidth, viewHeight, ui = {}) {
   const layout = getHudLayout(viewWidth, viewHeight, state);
   drawVitalsPanel(ctx, state, layout.vitals);
   drawClockPanel(ctx, state, layout.clock);
+  drawBossBar(ctx, state, viewWidth, layout.clock);
   drawCampStatusPanel(ctx, state, layout.camp);
   drawHotbar(ctx, state, layout);
   if (ui.craftOpen) drawCraftDrawer(ctx, state, layout.craft);

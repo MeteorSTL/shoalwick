@@ -168,10 +168,12 @@ export function drawWeather(ctx, state, viewW, viewH) {
     const count = Math.round(62 + 48 * w);
     for (let i = 0; i < count; i += 1) {
       const s = (i * 2311 + 7919) % 10000;
-      const d = i % 3 === 0 ? 1.55 : 0.9;
-      const x = ((s * 1.43 + t * (-28 * d + Math.sin(t * 1.6 + s) * 16)) % (viewW + 80) + (viewW + 80)) % (viewW + 80) - 40;
-      const y = ((s * 1.91 + t * (48 + (s % 45)) * d) % (viewH + 60)) - 30;
-      circ(ctx, x, y, d > 1 ? 2.6 : 1.5, d > 1 ? 'rgba(242,250,255,0.85)' : 'rgba(218,238,252,0.58)');
+      const d = i % 3 === 0 ? 1.45 : 0.88;
+      // Steady gentle diagonal breeze + bounded slow flutter (never scaled by elapsed t!)
+      const sway = Math.sin(t * 1.15 + s * 0.07) * 14 * d;
+      const x = ((s * 1.43 - t * 24 * d + sway) % (viewW + 80) + (viewW + 80)) % (viewW + 80) - 40;
+      const y = ((s * 1.91 + t * (44 + (s % 36)) * d) % (viewH + 60)) - 30;
+      circ(ctx, x, y, d > 1 ? 2.6 : 1.5, d > 1 ? 'rgba(242,250,255,0.86)' : 'rgba(218,238,252,0.58)');
     }
     if (typeof state.player?.warmth === 'number' && state.player.warmth < 55) {
       const cold = Math.min(1, (55 - state.player.warmth) / 55);

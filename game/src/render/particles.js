@@ -79,13 +79,30 @@ export function ingestEvents(sys, state, camera = null) {
         break;
       }
       case 'kill': {
-        const big = ev.kind === 'lurker';
-        burst(sys, ev.x, ev.y, big ? 18 : 14, big ? '#FF5E88' : '#7EF2E6', 32, 115, 2.2, 5, 0.35, 0.72);
-        burst(sys, ev.x, ev.y, 8, '#1B3A46', 18, 60, 4, 7, 0.45, 0.85, -18);
-        addFloatingText(sys, ev.x, ev.y - 18, big ? 'LURKER SLAIN!' : 'SLAIN', '#A8FFF6');
-        if (camera) addCameraShake(camera, big ? 8 : 5);
+        const boss = ev.kind === 'wickeater';
+        const big = boss || ev.kind === 'lurker';
+        burst(sys, ev.x, ev.y, boss ? 28 : big ? 18 : 14, boss ? '#FFB84D' : big ? '#FF5E88' : '#7EF2E6', 32, boss ? 145 : 115, 2.2, boss ? 6 : 5, 0.35, boss ? 0.95 : 0.72);
+        burst(sys, ev.x, ev.y, boss ? 14 : 8, '#1B3A46', 18, 60, 4, 7, 0.45, 0.85, -18);
+        addFloatingText(sys, ev.x, ev.y - 18, boss ? 'WICKEATER SLAIN!' : big ? 'LURKER SLAIN!' : 'SLAIN', boss ? '#FFE484' : '#A8FFF6');
+        if (camera) addCameraShake(camera, boss ? 12 : big ? 8 : 5);
         break;
       }
+      case 'boss':
+      case 'bossSpawn':
+        burst(sys, ev.x || p.x, ev.y || p.y, 16, '#FF4F7B', 30, 110, 2.5, 5.5, 0.4, 0.85);
+        addFloatingText(sys, p.x, p.y - 26, 'THE WICKEATER RISES!', '#FF9EB5');
+        if (camera) addCameraShake(camera, 9);
+        break;
+      case 'spike':
+      case 'stake':
+      case 'stakeHit':
+        burst(sys, ev.x, ev.y, 8, '#D9BA84', 24, 76, 2, 3.8, 0.22, 0.45, 35);
+        if (ev.damage || ev.amount) addFloatingText(sys, ev.x, ev.y - 14, `-${Math.round(ev.damage || ev.amount)}`, '#FFD074');
+        break;
+      case 'heal':
+        burst(sys, p.x, p.y - 4, 9, '#8CF0A4', 14, 42, 2, 3.5, 0.35, 0.65, -35);
+        addFloatingText(sys, p.x, p.y - 18, ev.amount ? `+${Math.round(ev.amount)} HP` : '+HEALTH', '#96F5AC');
+        break;
       case 'bait':
         burst(sys, ev.x, ev.y, 6, '#96DAE6', 16, 48, 1.8, 3.2, 0.22, 0.42, 30);
         addFloatingText(sys, ev.x, ev.y - 12, 'BAIT TOSSED', '#AEEAF5');

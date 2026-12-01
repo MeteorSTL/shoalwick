@@ -15,6 +15,7 @@ import { eat, lightTorch, updateSurvival } from './systems/survival.js';
 import { placeBait, expireBait } from './systems/bait.js';
 import { captureAnimal, updatePens } from './systems/pen.js';
 import { transferChest } from './systems/storage.js';
+import { triggerStakeBeds } from './systems/stakeBed.js';
 
 export function createState(seed = DEFAULT_SEED) {
   seed = normalizeSeed(seed);
@@ -56,7 +57,10 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
   if (state.time.waveDay !== state.time.day &&
       (state.time.phase === 'night' || (state.time.phase === 'dusk' && state.time.phaseProgress >= WAVE.duskProgress))) spawnNightCreatures(state);
   if (changed && state.time.phase === 'dawn') disperseCreatures(state);
-  if (state.creatures.length) updateCreatures(state);
+  if (state.creatures.length) {
+    triggerStakeBeds(state);
+    updateCreatures(state);
+  }
   if (state.status === 'playing') {
     updatePens(state);
     updateAnimals(state);

@@ -7,10 +7,22 @@ import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
 
+export function waveForDay(day) {
+  const cycle = Math.floor((day - 1) / 5) + 1;
+  const night = (day - 1) % 5 + 1;
+  const boss = night === 5;
+  return {
+    cycle, night, boss, escorts: boss ? 9 : night + 3,
+    healthScale: 1 + (cycle - 1) * 0.24,
+    damageScale: 1 + (cycle - 1) * 0.18,
+  };
+}
+
 export function spawnNightCreatures(state) {
   const { world, player, time } = state;
   if (time.waveDay === time.day) return;
   time.waveDay = time.day;
+  const wave = waveForDay(time.day);
   const random = createRng(state.seed, `creatures:${time.day}`);
   const candidates = [];
   for (let row = 1; row < world.height - 1; row += 1) {
@@ -26,24 +38,28 @@ export function spawnNightCreatures(state) {
   }
   candidates.sort((a, b) => a.score - b.score);
 
-  const count = Math.min(11, 4 + time.day - 1);
-  for (let index = 0; index < count && candidates.length; index += 1) {
-    const kind = index > 1 && index % 3 === 2 ? 'lurker' : 'mistling';
-    const { radius, health } = CREATURES[kind];
+  for (let index = wave.boss ? -1 : 0; index < wave.escorts && candidates.length; index += 1) {
+    const kind = index < 0 ? 'wickeater' : index % 3 === 2 ? 'lurker' : 'mistling';
+    const { radius, health, damage } = CREATURES[kind];
     const cutoff = candidates[0].score + WAVE.fogBand;
     const outsideBand = candidates.findIndex(({ score }) => score > cutoff);
     const poolSize = outsideBand < 0 ? candidates.length : outsideBand;
     const [{ point }] = candidates.splice(Math.floor(random() * poolSize), 1);
-    if (state.creatures.some((entry) => overlaps(entry, point.x, point.y, radius + 12))) {
+    if (!isWalkable(world, point.x, point.y, radius) ||
+        state.buildings.some((entry) => overlaps(entry, point.x, point.y, radius)) ||
+        state.creatures.some((entry) => overlaps(entry, point.x, point.y, radius + 12))) {
       index -= 1;
       continue;
     }
+    const id = state.nextId++;
+    const maxHealth = Math.round(health * wave.healthScale);
     state.creatures.push({
-      id: state.nextId++, kind, ...point, radius, health, maxHealth: health,
+      id, kind, ...point, radius, health: maxHealth, maxHealth, damage: Math.round(damage * wave.damageScale),
       vx: 0, vy: 0, angle: Math.atan2(player.y - point.y, player.x - point.x),
       aiState: 'chase', attackCooldown: 0, fleeing: false, hitTimer: 0,
-      slamTargetId: null, tellTimer: 0, hissCooldown: 0, snaredFor: 0,
+      slamTargetId: null, tellTimer: 0, hissCooldown: 0, snaredFor: 0, slowedFor: 0, orbitLightId: null,
     });
+    if (kind === 'wickeater') state.events.push({ type: 'bossSpawn', id, kind, ...point, day: time.day, cycle: wave.cycle });
   }
 }
 
@@ -62,9 +78,11 @@ export function updateCreatures(state) {
     creature.attackCooldown = Math.max(0, creature.attackCooldown - STEP);
     creature.hitTimer = Math.max(0, (creature.hitTimer ?? 0) - STEP);
     creature.hissCooldown = Math.max(0, (creature.hissCooldown ?? 0) - STEP);
+    creature.slowedFor = Math.max(0, (creature.slowedFor ?? 0) - STEP);
     if (updateSnared(state, creature)) {
       resetSlam(creature);
       creature.fleeing = false;
+      creature.orbitLightId = null;
       creature.aiState = 'snared';
     } else {
       updateCreature(state, creature, playerLit);
@@ -76,54 +94,73 @@ export function updateCreatures(state) {
 
 function updateCreature(state, creature, playerLit) {
   const tuning = CREATURES[creature.kind];
-  const light = closestLight(state, creature);
-  creature.fleeing = Boolean(light);
-  if (light) {
-    resetSlam(creature);
-    creature.aiState = 'flee';
-    if (creature.kind === 'mistling' && creature.hissCooldown === 0) {
-      state.events.push({ type: 'hiss', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y });
-      creature.hissCooldown = 0.9;
-    }
-    moveToward(state, creature, creature.x - light.x, creature.y - light.y, tuning.speed * 1.18);
-    return;
-  }
-
   const bait = creature.kind === 'mistling' && findBait(state, creature);
-  if (bait) {
-    pursueBait(state, creature, bait, tuning.speed);
-    return;
-  }
-
-  const dx = state.player.x - creature.x;
-  const dy = state.player.y - creature.y;
+  const destination = bait || state.player;
+  const dx = destination.x - creature.x;
+  const dy = destination.y - creature.y;
   const distance = Math.hypot(dx, dy);
   const contact = creature.radius + state.player.radius + 5;
-  if (distance <= contact && !playerLit && state.player.shelterId === null) {
+  if (!bait && distance <= contact && !playerLit && state.player.shelterId === null && !closestLight(state, creature)) {
+    creature.fleeing = false;
+    creature.orbitLightId = null;
     resetSlam(creature);
     creature.aiState = 'attack';
     if (distance > 0) creature.angle = Math.atan2(dy, dx);
     if (creature.attackCooldown === 0) {
-      damagePlayer(state, tuning.damage, creature.kind);
+      damagePlayer(state, creature.damage ?? tuning.damage, creature.kind);
       creature.attackCooldown = tuning.interval;
     }
     return;
   }
 
-  if (creature.kind === 'lurker') {
-    const nextX = creature.x + dx / (distance || 1) * 7;
-    const nextY = creature.y + dy / (distance || 1) * 7;
-    const blocker = state.buildings.find((entry) =>
-      !BUILDINGS[entry.kind].passable && overlaps(entry, nextX, nextY, creature.radius));
-    if (blocker && !closestLight(state, blocker)) {
-      windUpSlam(state, creature, blocker, tuning);
-      return;
+  const light = orbitAnchor(state, creature, dx, dy, distance);
+  creature.fleeing = Boolean(light);
+  if (light) {
+    if (creature.kind === 'mistling' && creature.orbitLightId !== light.id && creature.hissCooldown === 0) {
+      state.events.push({ type: 'hiss', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y });
+      creature.hissCooldown = 0.9;
     }
+    creature.orbitLightId = light.id;
+    circleLight(state, creature, light, tuning);
+    return;
   }
+  creature.orbitLightId = null;
+  if (bait && distance <= BAIT.feedRadius) {
+    feedOnBait(state, creature, bait);
+    return;
+  }
+  steerCreature(state, creature, dx, dy, tuning, bait ? 'lured' : 'chase');
+}
 
-  resetSlam(creature);
-  creature.aiState = 'chase';
-  moveToward(state, creature, dx, dy, tuning.speed);
+function orbitAnchor(state, creature, dx, dy, distance) {
+  let closest = null;
+  let best = Infinity;
+  for (const light of state.lights) {
+    const offsetX = light.x - creature.x;
+    const offsetY = light.y - creature.y;
+    const gap = Math.hypot(offsetX, offsetY) - light.radius;
+    const anchored = creature.orbitLightId === light.id;
+    if (gap > (anchored ? 30 : 14)) continue;
+    // Follow the rim only while the route to the target would cut across the light.
+    const t = Math.max(0, Math.min(1, (offsetX * dx + offsetY * dy) / (distance ** 2 || 1)));
+    if (gap >= 0 && Math.hypot(offsetX - dx * t, offsetY - dy * t) > light.radius + 3) continue;
+    const score = gap - (anchored ? 3 : 0);
+    if (score >= best) continue;
+    closest = light;
+    best = score;
+  }
+  return closest;
+}
+
+function circleLight(state, creature, light, tuning) {
+  const dx = creature.x - light.x;
+  const dy = creature.y - light.y;
+  const distance = Math.hypot(dx, dy);
+  const nx = distance ? dx / distance : Math.cos(creature.angle);
+  const ny = distance ? dy / distance : Math.sin(creature.angle);
+  const correction = Math.max(-0.85, Math.min(2, (light.radius + 6 - distance) / 13));
+  const side = creature.id % 2 === 0 ? 1 : -1;
+  steerCreature(state, creature, nx * correction - ny * side, ny * correction + nx * side, tuning, 'orbit');
 }
 
 function findBait(state, creature) {
@@ -138,15 +175,8 @@ function findBait(state, creature) {
   return closest;
 }
 
-function pursueBait(state, creature, bait, speed) {
-  const dx = bait.x - creature.x;
-  const dy = bait.y - creature.y;
+function feedOnBait(state, creature, bait) {
   resetSlam(creature);
-  if (Math.hypot(dx, dy) > BAIT.feedRadius) {
-    creature.aiState = 'lured';
-    moveToward(state, creature, dx, dy, speed);
-    return;
-  }
   creature.aiState = 'feed';
   if (bait.feeding) return;
   bait.feeding = true;
@@ -173,8 +203,8 @@ function windUpSlam(state, creature, blocker, tuning) {
   if (creature.tellTimer > 0) return;
 
   const { id, kind, x, y } = blocker;
-  const amount = Math.min(blocker.health, tuning.damage);
-  state.events.push({ type: 'slam', id, kind, x, y, amount, sourceId: creature.id });
+  const amount = Math.min(blocker.health, Math.max(1, Math.round((creature.damage ?? tuning.damage) * tuning.siegeScale)));
+  state.events.push({ type: 'slam', id, kind, x, y, amount, sourceId: creature.id, sourceKind: creature.kind });
   damageBuilding(state, blocker, amount);
   creature.attackCooldown = tuning.interval;
   resetSlam(creature);
@@ -192,15 +222,28 @@ function closestLight(state, point) {
   return light;
 }
 
-function moveToward(state, creature, dx, dy, speed) {
+function steerCreature(state, creature, dx, dy, tuning, mode) {
   const length = Math.hypot(dx, dy);
+  const nx = dx / (length || 1);
+  const ny = dy / (length || 1);
+  const nextX = creature.x + nx * 6;
+  const nextY = creature.y + ny * 6;
+  const blocker = state.buildings.find((entry) =>
+    !BUILDINGS[entry.kind].passable && overlaps(entry, nextX, nextY, creature.radius));
+  if (blocker) {
+    windUpSlam(state, creature, blocker, tuning);
+    return;
+  }
+
+  resetSlam(creature);
+  creature.aiState = mode;
   if (length === 0) return;
-  const x = dx / length * speed * STEP;
-  const y = dy / length * speed * STEP;
+  const pace = creature.slowedFor > 0 ? BUILDINGS.stakeBed.speedFactor : 1;
+  const x = nx * tuning.speed * pace * STEP;
+  const y = ny * tuning.speed * pace * STEP;
   creature.angle = Math.atan2(y, x);
   if (moveBody(state, creature, x, y)) return;
-
-  // Slide around a fence or shoreline without global pathfinding.
+  // Slide around the shoreline when the target is across a cove.
   const direction = creature.id % 2 === 0 ? 1 : -1;
   if (moveBody(state, creature, -y * direction, x * direction)) return;
   moveBody(state, creature, y * direction, -x * direction);

@@ -10,7 +10,7 @@ Positions and distances use world pixels. The tile grid starts at (0, 0). The in
 | --- | --- |
 | `seed` | Unsigned normalized 32-bit seed |
 | `status` | `playing` or `dead` |
-| `deathCause` | `null`, `starvation`, `cold`, `boar` or a fog creature kind |
+| `deathCause` | `null`, `starvation`, `cold`, `boar` or a fog creature kind, including `wickeater` |
 | `nextId` | Monotonic ID counter shared by builds, creatures, bait and dropped loot |
 | `time` | `{ tick, elapsed, day, phase, phaseProgress, cycleProgress, fog, nightsSurvived, waveDay }`. Day is 1-based. Phase is `day`, `dusk`, `night` or `dawn`. Progress and fog are 0–1. A night is credited on entering dawn alive. `waveDay` records the day of the most recent spawn. |
 | `weather` | `{ kind, intensity, snowCover }`. Kind is `clear`, `fog`, `rain` or `snow`. The first day is clear. Intensity and snow cover are from 0–1. |
@@ -70,9 +70,9 @@ Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. 
 | `gather` | `{id, kind, item, count, x, y}`. Drive both gathering effects and pickup feedback from this event. |
 | `craft`, `build`, `fuel`, `cook`, `eat`, `torch` | `{item}`, `{kind, x, y}`, `{x, y}`, `{item, x, y}`, `{item}`, and no payload, respectively. `fuel` is the stoke event. |
 | `hit` | `{id, kind, x, y, damage}`. Damage is the creature HP actually lost. |
-| `kill` | `{id, kind, x, y}`. Emitted once for a lethal player hit, immediately after `hit`. |
+| `kill` | `{id, kind, x, y, source}`. Emitted once for a lethal player strike or stake bed hit. |
 | `bait`, `baitFeed`, `spoil` | `{id, x, y}`, `{id, x, y, sourceId}`, `{item, count}`. `baitFeed` marks the first Mistling to reach the fish. |
-| `slam` | `{id, kind, x, y, amount, sourceId}`. The first ID refers to the struck building, and the source ID to the Lurker. Use this event for wood chips or impact audio. |
+| `slam` | `{id, kind, x, y, amount, sourceId, sourceKind}`. The first ID refers to the struck building and the source ID to the creature. |
 | `hiss`, `break` | `{id, kind, x, y}` for a Mistling in light, `{kind, x, y}` for a destroyed structure. |
 | `damage`, `death`, `actionFailed` | `{amount, cause}`, `{cause}`, `{action, reason}` |
 
@@ -99,3 +99,14 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 | Driftwood Pen | Recipe `pen` yields `penKit`. A pen has `animals` (captives with `id`, `kind` and `nextProduceAt`) and `products` (`egg` and `meat` counts). It holds three animals. Click a snared animal or send `{type:'capture',targetId,penId?}` to capture within player reach and 128 px of a pen. Click the pen to collect products. |
 
 `capture` emits `{id,penId,kind,x,y}`; `produce` emits `{id,item,count,x,y}`. Shorefowl lay `egg`, and Tusk Boars yield `meat`. Hunting either yields loose meat, and selecting raw meat near a lit fire lets the keeper make `cookedMeat`. `boarCharge` supplies `{id,kind,x,y,angle}` when a boar starts its forward rush.
+
+## Wave C
+
+| Feature | Simulation contract |
+| --- | --- |
+| Obstructed creatures | Mistling, Lurker and Wickeater can all enter `aiState: 'siege'`. A positive `tellTimer` precedes a hit. The existing `slam` event also provides `sourceKind`. Creatures skirting light use `aiState: 'orbit'` and keep the same orbit direction for the active light. |
+| Recovery | At least 60 hunger and 55 warmth recover HP over time, faster when `player.shelterId` is set. Cooked fish and meat grant immediate HP. Recipe `poultice` turns reed and berries into a Kelp Poultice. Select it and use the existing `eat` action. Instant healing emits `heal {item,amount,x,y}`. |
+| Five-night progression | `waveForDay(day)` in `entities/creatures.js` returns `{cycle, night, escorts, boss, healthScale, damageScale}`. Nights 1–4 start with 4–7 regular creatures. Night 5 adds a `wickeater` to 9 escorts. Night 6 restarts the count and raises health and damage. Both `creature.damage` and `maxHealth` include scaling. `bossSpawn` provides `{id,kind,x,y,day,cycle}` at the normal late-dusk spawn. |
+| Stake Bed | Recipe, building and kit keys are `stakeBed`, `stakeBed` and `stakeBedKit`. The trap is passable, fires automatically on hostile fog creatures and takes one wear per activation. Use `building.health/maxHealth` for remaining uses, `readyAt` for the next possible activation, `creature.slowedFor` for the remaining slow, and `stakeHit {id,targetId,kind,x,y,damage}` for audiovisual effects. |
+
+`RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.

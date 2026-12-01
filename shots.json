@@ -2,5 +2,5 @@
   { "name": "1-cover.jpg", "query": "?shot=cover&seed=42" },
   { "name": "2-day-ranch.jpg", "query": "?shot=ranch&seed=42" },
   { "name": "3-snow-camp.jpg", "query": "?shot=craft&seed=42" },
-  { "name": "4-night-storm.jpg", "query": "?shot=storm&seed=42" }
+  { "name": "4-wickeater.jpg", "query": "?shot=boss&seed=42" }
 ]

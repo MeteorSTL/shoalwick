@@ -62,9 +62,12 @@ check('clicking nodes gathers driftwood and stone', countItem(state.inventory, '
 // Open the craft drawer with C and click the Campfire row.
 frame({ pressed: ['KeyC'] });
 check('C opens the craft drawer', controls.craftOpen);
-const { craft } = getHudLayout(VIEW.width, VIEW.height, state);
-const row = craft.recipeIds.indexOf('campfire');
-const events = frame({ clicks: [{ x: craft.x + 40, y: craft.y + 36 + row * craft.rowH + craft.rowH / 2, button: 0 }] });
+/** The centre of a recipe's row in the craft drawer, as the HUD lays it out. */
+function recipeCentre(id) {
+  const rect = getHudLayout(VIEW.width, VIEW.height, state).craft.recipeRects[id];
+  return { x: rect.x + Math.min(40, rect.w / 2), y: rect.y + rect.h / 2, button: 0 };
+}
+const events = frame({ clicks: [recipeCentre('campfire')] });
 check('clicking the Campfire row crafts a kit', events.some((event) => event.type === 'craft') || countItem(state.inventory, 'campfireKit') === 1);
 frame({ pressed: ['KeyC'] });
 
@@ -115,11 +118,7 @@ addItem(state.inventory, 'wood', 4);
 addItem(state.inventory, 'stone', 2);
 addItem(state.inventory, 'reed', 3);
 frame({ pressed: ['KeyC'] });
-const layout = getHudLayout(VIEW.width, VIEW.height, state);
-const chestRow = layout.craft.recipeIds.indexOf('chest');
-const rowH = layout.craft.rowH;
-const rowTop = layout.craft.y + (layout.craft.headerH ?? 36);
-frame({ clicks: [{ x: layout.craft.x + 40, y: rowTop + chestRow * rowH + rowH / 2, button: 0 }] });
+frame({ clicks: [recipeCentre('chest')] });
 frame({ pressed: ['KeyC'] });
 const kitSlot = state.inventory.slots.findIndex((entry) => entry?.item === 'chestKit');
 check('the Sea Chest recipe crafts a kit', kitSlot >= 0);

@@ -33,22 +33,28 @@ export function attackDirection(state, x, y) {
     target = creature;
     nearest = distance;
   }
-  if (target) strikeCreature(state, target, spear ? COMBAT.spearDamage : COMBAT.unarmedDamage);
+  if (target) {
+    damageCreature(state, target, spear ? COMBAT.spearDamage : COMBAT.unarmedDamage, 'strike');
+    if (target.health > 0 && !(target.snaredFor > 0)) {
+      moveBody(state, target, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
+    }
+  }
   return null;
 }
 
-function strikeCreature(state, creature, damage) {
-  const { player } = state;
+export function damageCreature(state, creature, damage, source) {
   damage = Math.min(creature.health, damage);
   creature.health -= damage;
   creature.hitTimer = VISUAL_TIMING.hit;
-  state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
+  if (source === 'strike') {
+    state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
+  }
   if (creature.health === 0) {
     const { id, kind, x, y } = creature;
     const wildlife = WILDLIFE[kind];
     const roster = wildlife ? state.animals : state.creatures;
     roster.splice(roster.indexOf(creature), 1);
-    state.events.push({ type: 'kill', id, kind, x, y });
+    state.events.push({ type: 'kill', id, kind, x, y, source });
     if (wildlife) {
       let offset = -10;
       for (const [item, count] of Object.entries(wildlife.drop)) {
@@ -58,7 +64,6 @@ function strikeCreature(state, creature, damage) {
     } else {
       dropMistglass(state, x, y);
     }
-  } else if (!(creature.snaredFor > 0)) {
-    moveBody(state, creature, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
   }
+  return damage;
 }

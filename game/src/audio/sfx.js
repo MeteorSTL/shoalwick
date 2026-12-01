@@ -132,9 +132,26 @@ export function playEventSounds(audio, state) {
         burst(audio, 'bandpass', 1400, 420, 1.1, 0.1, 0.2);
         break;
       case 'kill':
-        tone(audio, 'triangle', 420, 180, 0.26, 0.22);
-        tone(audio, 'sine', 780, 1046, 0.22, 0.14, 0.06);
+        if (ev.kind === 'wickeater') {
+          tone(audio, 'sawtooth', 120, 34, 0.55, 0.28);
+          tone(audio, 'sine', 523, 784, 0.35, 0.18, 0.1);
+        } else {
+          tone(audio, 'triangle', 420, 180, 0.26, 0.22);
+          tone(audio, 'sine', 780, 1046, 0.22, 0.14, 0.06);
+        }
         burst(audio, 'bandpass', 920, 320, 1.4, 0.24, 0.18);
+        break;
+      case 'boss': case 'bossSpawn':
+        tone(audio, 'sawtooth', 92, 46, 0.72, 0.26);
+        tone(audio, 'sine', 62, 34, 0.85, 0.28, 0.04);
+        break;
+      case 'spike': case 'stake': case 'stakeHit':
+        tone(audio, 'triangle', 260, 95, 0.1, 0.2);
+        burst(audio, 'bandpass', 1650, 520, 1.6, 0.09, 0.18);
+        break;
+      case 'heal':
+        tone(audio, 'sine', 523, 659, 0.16, 0.15);
+        tone(audio, 'sine', 659, 880, 0.22, 0.15, 0.08);
         break;
       case 'bait': burst(audio, 'bandpass', 1050, 460, 1.5, 0.1, 0.14); break;
       case 'spoil': tone(audio, 'sawtooth', 210, 115, 0.16, 0.1); break;

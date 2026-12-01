@@ -2,7 +2,11 @@
 
 import { CREATURES } from '../config.js';
 import { worldToScreen } from './camera.js';
-import { circ, ell, line, miniBar, poly } from './shapes.js';
+import { circ, ell, glow, line, miniBar, poly } from './shapes.js';
+
+function isBoss(c) {
+  return c.kind === 'wickeater' || Boolean(c.boss);
+}
 
 function heading(c, state) {
   if (Number.isFinite(c.angle)) return c.angle;
@@ -119,7 +123,74 @@ function drawLurker(ctx, c, angle, elapsed) {
   ctx.restore();
 }
 
+function drawWickeater(ctx, c, angle, elapsed) {
+  const pulse = Math.sin(elapsed * 5.5 + c.id);
+  const scale = Math.max(1.22, (c.radius || 26) / 24);
+  const wind = (c.tellTimer || 0) > 0 ? Math.max(0.2, 1 - c.tellTimer / (CREATURES.wickeater?.slamWindup || 0.55)) : 0;
+  const hitA = (c.hitTimer || 0) > 0.06 ? Math.min(0.35, c.hitTimer * 2) : 0;
+  const hull = [[25, 0], [16, -21], [-5, -24], [-22, -16], [-26, 0], [-22, 16], [-5, 24], [16, 21]];
+
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+
+  // Dark abyssal boss vortex aura
+  glow(ctx, -2, 0, 38 + pulse * 3, 'rgba(130,28,74,0.34)', 'rgba(20,10,32,0.28)', 'rgba(20,10,32,0)');
+
+  if (wind > 0) {
+    ctx.fillStyle = `rgba(255,64,108,${0.18 + wind * 0.28})`;
+    ctx.strokeStyle = `rgba(255,190,110,${0.5 + wind * 0.45})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.arc(12, 0, 34 + wind * 14, -0.68, 0.68); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+
+  // Four writhing abyssal fog tendrils trailing behind
+  ctx.lineCap = 'round';
+  for (const [i, ty] of [-13, -4.5, 4.5, 13].entries()) {
+    const w = Math.sin(elapsed * 7 + i * 1.6) * 5;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(109,228,214,0.52)' : 'rgba(220,56,104,0.5)';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(-14, ty);
+    ctx.quadraticCurveTo(-28, ty + w, -40, ty - w * 0.7);
+    ctx.stroke();
+  }
+
+  // Twin towering serrated driftwood-bone antlers / devouring mandibles
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(12 - wind * 6, s * 17);
+    ctx.rotate(s * (-0.22 + wind * 0.36));
+    poly(ctx, [[-4, -4 * s], [16, -9 * s], [28, 3 * s], [11, 7 * s]], '#381B45', hitA > 0 ? '#FFE2EC' : '#120718', 1.8);
+    line(ctx, 2, -4 * s, 21, 1 * s, '#B884C9', 1.5);
+    ctx.restore();
+  }
+
+  // Massive jagged obsidian carapace + cracked ribs
+  poly(ctx, hull, '#1C0E26', hitA > 0 ? '#FFE2EC' : '#09040E', 2.4);
+  poly(ctx, [[12, 0], [5, -15], [-13, -15], [-19, 0], [-13, 15], [5, 15]], '#3F2452');
+  if (hitA > 0) poly(ctx, hull, `rgba(255,214,228,${hitA})`);
+
+  // Hollow iron lantern-cage ribcore burning with a stolen flickering wick flame!
+  glow(ctx, -2, 0, 14 + pulse * 2, 'rgba(255,180,72,0.9)', 'rgba(255,58,108,0.45)', 'rgba(255,58,108,0)');
+  ell(ctx, -2, 0, 7.5, 6, 0, '#FF8A38', '#14081A', 1.6);
+  circ(ctx, -1, 0, 3.6 + pulse * 0.4, '#FFE68A');
+  line(ctx, -8, -4, 4, -4, '#241230', 1.6);
+  line(ctx, -8, 4, 4, 4, '#241230', 1.6);
+
+  // Five blazing crown eyes (golden-crimson center + 4 crimson flankers)
+  for (const [ex, ey, er, col] of [[15, -9, 2.3, '#FF3B72'], [18, -4.5, 2.5, '#FF4F7B'], [20, 0, 3.4, '#FFE066'], [18, 4.5, 2.5, '#FF4F7B'], [15, 9, 2.3, '#FF3B72']]) {
+    circ(ctx, ex, ey, er, col);
+  }
+  ctx.restore();
+}
+
 function drawSnareWrap(ctx, c, elapsed) {
+  if ((c.slowedFor || 0) > 0) {
+    ell(ctx, c.x, c.y + 4, (c.radius || 12) * 1.15, (c.radius || 12) * 0.55, 0, null, 'rgba(222,172,96,0.65)', 2);
+  }
   if ((c.snaredFor || c.rootedFor || c.trappedFor || 0) <= 0) return;
   const r = (c.radius || 12) * 1.25;
   ctx.save();
@@ -133,10 +204,11 @@ export function drawCreatures(ctx, state) {
   const elapsed = state.time.elapsed;
   for (const c of state.creatures) {
     const a = heading(c, state);
-    if (c.kind === 'lurker') drawLurker(ctx, c, a, elapsed);
+    if (isBoss(c)) drawWickeater(ctx, c, a, elapsed);
+    else if (c.kind === 'lurker') drawLurker(ctx, c, a, elapsed);
     else drawMistling(ctx, c, a, elapsed);
     drawSnareWrap(ctx, c, elapsed);
-    if (c.health < c.maxHealth) {
+    if (c.health < c.maxHealth && !isBoss(c)) {
       miniBar(ctx, c.x, c.y - (c.kind === 'lurker' ? 28 : 18), c.kind === 'lurker' ? 38 : 24,
         c.health / c.maxHealth, c.kind === 'lurker' ? '#FF4F7B' : '#6DE4D6');
     }
@@ -151,7 +223,15 @@ export function drawCreatureEyesOverlay(ctx, state) {
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.rotate(heading(c, state));
-    if (c.kind === 'lurker') {
+    if (isBoss(c)) {
+      const sc = Math.max(1.22, (c.radius || 26) / 24);
+      ctx.scale(sc, sc);
+      ctx.shadowColor = '#FF386B'; ctx.shadowBlur = 14;
+      circ(ctx, -1, 0, 3.8, '#FFC966');
+      circ(ctx, 18, -4.5, 2.4, '#FF4F7B');
+      circ(ctx, 20, 0, 3.2, '#FFE878');
+      circ(ctx, 18, 4.5, 2.4, '#FF4F7B');
+    } else if (c.kind === 'lurker') {
       const sc = Math.max(1.22, (c.radius || 17) / 17);
       ctx.scale(sc, sc);
       ctx.shadowColor = '#FF386B'; ctx.shadowBlur = 10;
