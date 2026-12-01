@@ -261,6 +261,8 @@ function craftScene(seed, view) {
   waitUntil(d, at(2, 'dusk', 0.15));
   record(d, 30);
   d.controls.craftOpen = true;
+  // Only the Shelter & Light page is open, so the snowbound camp keeps most of the frame.
+  d.controls.craftGroup = 'shelter';
   // The cursor rests on the first open patch of ground within reach, as a player's would.
   for (let turn = 0; turn < 16; turn += 1) {
     const angle = Math.PI * 0.2 + turn * 0.4;

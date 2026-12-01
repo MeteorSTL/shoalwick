@@ -54,28 +54,28 @@ export function drawPlayer(ctx, state) {
   ctx.translate(0, bob);
   if (spear && Math.sin(spearAim) < -0.25) drawSpear(ctx, flip, spearAim, thrust, glass);
 
-  ctx.fillStyle = hurt ? '#F5BCB2' : '#25394A'; ctx.strokeStyle = '#0E171F'; ctx.lineWidth = 1.8;
+  ctx.fillStyle = hurt ? '#F5BCB2' : '#223647'; ctx.strokeStyle = '#0A1016'; ctx.lineWidth = 2.1;
   ctx.beginPath(); ctx.moveTo(-9, -4); ctx.quadraticCurveTo(-13, 4, -12, 10); ctx.quadraticCurveTo(0, 13, 12, 10); ctx.quadraticCurveTo(13, 4, 9, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-  poly(ctx, [[-5, -3], [-6, 10], [6, 10], [5, -3]], hurt ? '#FFE5E0' : '#355066');
+  poly(ctx, [[-5, -3], [-6, 10], [6, 10], [5, -3]], hurt ? '#FFE5E0' : '#334E66');
   ctx.fillStyle = '#4A311A'; ctx.fillRect(-10.5, 3.5, 21, 3);
   ctx.fillStyle = '#EBC263'; ctx.fillRect(-2.5, 3, 5, 4);
 
-  ell(ctx, 0, -4.5, 8.5, 3.6, 0, '#B54238', '#471713', 1.2);
+  ell(ctx, 0, -4.5, 8.5, 3.6, 0, '#B54238', '#3D120F', 1.3);
   poly(ctx, [[-flip * 4, -3], [-flip * 10, 2], [-flip * 6.5, 4], [-flip * 2, -2]], '#9E362D');
-  circ(ctx, 0, -9, 6.8, hurt ? '#FFFFFF' : '#EBC7A4', '#4A311E', 1.4);
+  circ(ctx, 0, -9, 6.8, hurt ? '#FFFFFF' : '#EBC7A4', '#3D2716', 1.5);
   if (fy > -0.65) {
     const lx = fx * 2.2; const ly = Math.max(-1, fy * 1.4);
     circ(ctx, -2.3 + lx, -8.5 + ly, 1.3, '#182129'); circ(ctx, 2.3 + lx, -8.5 + ly, 1.3, '#182129');
   }
 
-  ell(ctx, -flip * 1.2, -13.5, 12.2, 6.5, -flip * 0.12, hurt ? '#FFFFFF' : '#C98E2B', '#4F320D', 1.8);
-  ctx.fillStyle = hurt ? '#FFF2EB' : '#E5AA3C'; ctx.strokeStyle = '#4F320D'; ctx.lineWidth = 1.8;
+  ell(ctx, -flip * 1.2, -13.5, 12.2, 6.5, -flip * 0.12, hurt ? '#FFFFFF' : '#C98E2B', '#3E2608', 2.0);
+  ctx.fillStyle = hurt ? '#FFF2EB' : '#E5AA3C'; ctx.strokeStyle = '#3E2608'; ctx.lineWidth = 2.0;
   ctx.beginPath(); ctx.arc(0, -15, 7.6, Math.PI, 0); ctx.quadraticCurveTo(8, -11.5, 0, -11.5); ctx.quadraticCurveTo(-8, -11.5, -7.6, -15); ctx.closePath(); ctx.fill(); ctx.stroke();
   ell(ctx, -1.5, -17.2, 4.2, 2.2, -0.25, '#FAD06E');
 
   const lx = -flip * 12; const ly = 2 + Math.sin(t * 4) * 0.8;
-  ctx.lineCap = 'round'; line(ctx, -flip * 8, -1, lx, ly - 2, '#25394A', 4.2);
-  if (lit) glow(ctx, lx, ly + 2, p.torchFuel > 0 ? 18 : 11, 'rgba(255,236,152,0.95)', 'rgba(255,152,42,0.5)', 'rgba(255,152,42,0)');
+  ctx.lineCap = 'round'; line(ctx, -flip * 8, -1, lx, ly - 2, '#223647', 4.2);
+  if (lit) glow(ctx, lx, ly + 2, p.torchFuel > 0 ? 14 : 9, 'rgba(255,228,136,0.68)', 'rgba(255,148,38,0.32)', 'rgba(255,148,38,0)');
   rrect(ctx, lx - 3.6, ly - 2.5, 7.2, 8.5, 1.8, lit ? '#FFE88A' : '#8C7A56', '#B88B4A', 1.6);
   poly(ctx, [[lx - 5, ly - 2.5], [lx, ly - 6], [lx + 5, ly - 2.5]], '#B88B4A');
   if (spear && Math.sin(spearAim) >= -0.25) drawSpear(ctx, flip, spearAim, thrust, glass);

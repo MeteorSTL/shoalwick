@@ -1,6 +1,6 @@
-// Baked coastal island terrain cache, seamless winter snow layer, and animated shoreline surf.
+// Baked coastal island terrain: smooth ocean shelves, organic sand/turf, crags, ruined lighthouse, snow layer.
 
-import { circ, glow } from './shapes.js';
+import { circ, ell, glow, line, poly, rrect } from './shapes.js';
 
 function hash2d(x, y, s) {
   let h = (x * 374761393 + y * 668265263 + (s >>> 0) * 1442695041) | 0;
@@ -19,36 +19,62 @@ function nearLand(w, col, row, d) {
   return false;
 }
 
+function drawLighthouseRuin(ctx, x, y) {
+  ctx.save(); ctx.translate(x, y);
+  // Long weathered stone shadow
+  ell(ctx, 18, 12, 34, 15, 0.22, 'rgba(8,16,20,0.42)');
+  // Crumbled circular masonry base & fallen stones
+  circ(ctx, 0, 4, 21, '#49545E', '#1E252B', 1.8);
+  circ(ctx, -1, 1, 17, '#64717D', '#283038', 1.5);
+  // Broken tower shaft leaning slightly with jagged masonry rim
+  poly(ctx, [[-13, 4], [-11, -24], [-4, -29], [2, -23], [8, -27], [12, -16], [13, 4]], '#75828E', '#252D35', 1.8);
+  // Weathered red-rust coastal stripe band around ruin tower
+  poly(ctx, [[-12, -8], [-11.5, -16], [11.5, -16], [12, -8]], '#8F493C');
+  // Dark arched keeper doorway & cracked window slit
+  rrect(ctx, -4.5, -3, 9, 10, 4, '#182026', '#2B353D', 1.2);
+  rrect(ctx, -2, -21, 4, 6, 1.5, '#1A242B');
+  // Creeping coastal moss ivy & tumbled rusted brass lantern cap beside ruin
+  circ(ctx, -10, -2, 4.5, '#3E6347'); circ(ctx, -7, 3, 4, '#4B7553');
+  ell(ctx, 21, 10, 8, 5, 0.4, '#6B5230', '#2E2110', 1.4);
+  line(ctx, 16, 8, 26, 12, '#C9A258', 1.4);
+  circ(ctx, -18, 12, 4.2, '#5C6873', '#232B32', 1.2);
+  circ(ctx, 14, -4, 3.5, '#535F6A', '#232B32', 1.2);
+  ctx.restore();
+}
+
 export function createTerrainCache(world, seed = 1) {
   const ts = world.tileSize; const w = world.width * ts; const h = world.height * ts;
   const make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   const [canvas, ctx] = make();
-  ctx.fillStyle = '#0B1C27'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#0A1A24'; ctx.fillRect(0, 0, w, h);
 
-  const shorelineTiles = []; const land = []; const turf = []; const rocks = [];
+  const shorelineTiles = []; const land = []; const turf = []; const rocks = []; const sand = [];
   for (let r = 0; r < world.height; r += 1) for (let c = 0; c < world.width; c += 1) {
     const k = tileAt(world, c, r); const cx = (c + 0.5) * ts; const cy = (r + 0.5) * ts;
     if (k === 'water') {
-      const n1 = nearLand(world, c, r, 1);
-      if (n1 || nearLand(world, c, r, 3)) circ(ctx, cx, cy, ts * 1.02, '#133140');
-      if (n1) { circ(ctx, cx, cy, ts * 0.86, '#224F5E'); shorelineTiles.push({ x: cx, y: cy, phase: hash2d(c, r, seed) * Math.PI * 2 }); }
+      if (nearLand(world, c, r, 1)) shorelineTiles.push({ x: cx, y: cy, phase: hash2d(c, r, seed) * Math.PI * 2 });
     } else {
       land.push([c, r, cx, cy]);
-      if (k !== 'sand') turf.push([c, r, cx, cy]);
+      if (k === 'sand') sand.push([c, r, cx, cy]);
+      else turf.push([c, r, cx, cy]);
       if (k === 'rock') rocks.push([c, r, cx, cy]);
     }
   }
 
+  // Smooth unified coastal ocean depth bands radiating cleanly from land (zero scalloped semicircle grid!)
   const layer = (g, list, fill, rad, s1, s2, jit) => {
     g.fillStyle = fill;
     for (const [c, r, cx, cy] of list) {
       g.beginPath(); g.arc(cx + (hash2d(c, r, seed + s1) - 0.5) * jit, cy + (hash2d(c, r, seed + s2) - 0.5) * jit, ts * rad, 0, Math.PI * 2); g.fill();
     }
   };
-  layer(ctx, land, '#99876C', 0.8, 1, 2, 4);
-  layer(ctx, land, '#C6B38E', 0.68, 3, 4, 3);
-  layer(ctx, turf, '#3B523F', 0.78, 5, 6, 4);
-  layer(ctx, turf, '#4E694D', 0.7, 7, 8, 3);
+  layer(ctx, land, '#102938', 2.85, 1, 2, 6);
+  layer(ctx, land, '#173A4B', 2.05, 1, 2, 5);
+  layer(ctx, land, '#235464', 1.38, 1, 2, 4);
+  layer(ctx, land, '#99876C', 0.86, 1, 2, 4);
+  layer(ctx, land, '#C6B38E', 0.72, 3, 4, 3);
+  layer(ctx, turf, '#3B523F', 0.80, 5, 6, 4);
+  layer(ctx, turf, '#4E694D', 0.72, 7, 8, 3);
 
   for (let r = 1; r < world.height - 1; r += 2) for (let c = 1; c < world.width - 1; c += 2) {
     if (tileAt(world, c, r) !== 'grass') continue;
@@ -88,10 +114,16 @@ export function createTerrainCache(world, seed = 1) {
       const gx = cx + (r1 - 0.5) * 18; const gy = cy + (r2 - 0.5) * 18;
       ctx.strokeStyle = r2 > 0.5 ? 'rgba(128,160,108,0.55)' : 'rgba(44,68,48,0.45)'; ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(gx - 3, gy + 2); ctx.lineTo(gx - 4.5, gy - 3); ctx.moveTo(gx, gy + 2); ctx.lineTo(gx + 0.8, gy - 4.5); ctx.moveTo(gx + 3, gy + 2); ctx.lineTo(gx + 5, gy - 2); ctx.stroke();
-      // Tiny coastal sea-thrift wildflower flecks for painterly island texture
       if (r1 > 0.88) circ(ctx, gx + 2, gy - 3, 1.5, r2 > 0.5 ? 'rgba(240,224,168,0.68)' : 'rgba(232,240,234,0.62)');
     }
   }
+
+  // Atmospheric coastal landmark: weathered stone lighthouse ruin perched on an outer headland
+  const sp = world.spawn || { x: w * 0.5, y: h * 0.5 };
+  const ruinSpot = (rpos.length ? rpos : sand)
+    .filter(([, , cx, cy]) => Math.hypot(cx - sp.x, cy - sp.y) > 190 && cx < sp.x + 80)
+    .sort((a, b) => Math.hypot(a[2] - sp.x, a[3] - sp.y) - Math.hypot(b[2] - sp.x, b[3] - sp.y))[0];
+  if (ruinSpot) drawLighthouseRuin(ctx, ruinSpot[2], ruinSpot[3]);
 
   const [snowCanvas, sctx] = make();
   layer(sctx, turf, '#E4F0F7', 0.72, 7, 8, 3);

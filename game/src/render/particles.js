@@ -11,9 +11,12 @@ function rand(sys) { sys.counter = (sys.counter * 1664525 + 1013904223) >>> 0; r
 
 function push(sys, p) { if (sys.particles.length >= 240) sys.particles.shift(); sys.particles.push(p); }
 
-export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
+export function addFloatingText(sys, x, y, text, color = '#FFE5A0', life = 1.05, bornAt = null) {
   if (sys.popups.length >= 16) sys.popups.shift();
-  sys.popups.push({ x, y, text, color, age: 0, life: 1.05 });
+  for (const prev of sys.popups) {
+    if (Math.abs(prev.x - x) < 36 && Math.abs(prev.y - y) < 14) prev.y -= 14;
+  }
+  sys.popups.push({ x, y, text, color, age: 0, life, bornAt });
 }
 
 export function addSlashArc(sys, x, y, angle, radius = 34, color = '#F5ECDC', style = 'arc', arc = 0.65) {
@@ -141,7 +144,7 @@ export function ingestEvents(sys, state, cam = null) {
       case 'eat': addFloatingText(sys, p.x, p.y - 16, '+HUNGER', '#A8E6A3'); break;
       case 'torch': burst(sys, p.x, p.y - 4, 8, '#FFC857', 14, 48, 2, 3.5, 0.28, 0.55, -35); addFloatingText(sys, p.x, p.y - 18, 'TORCH LIT', '#FFD479'); break;
       case 'craft': addFloatingText(sys, p.x, p.y - 18, `CRAFTED ${ITEMS[ev.item]?.label || ev.item}`, '#AEE8B5'); break;
-      case 'capture': burst(sys, ev.x, ev.y, 10, '#FFE4A0', 20, 62, 2, 3.6, 0.25, 0.5); addFloatingText(sys, ev.x, ev.y - 16, 'PENNED!', '#AEE8B5'); break;
+      case 'capture': burst(sys, ev.x, ev.y, 10, '#FFE4A0', 20, 62, 2, 3.6, 0.25, 0.5); addFloatingText(sys, ev.x, ev.y - 16, 'PENNED!', '#AEE8B5', 0.72, state.time?.elapsed); break;
       case 'actionFailed': if (ev.reason) addFloatingText(sys, p.x, p.y - 18, ev.reason, '#F09B8C'); break;
       default: break;
     }
@@ -165,9 +168,12 @@ export function updateParticles(sys, state, dt) {
     if (p.age >= p.life) { sys.particles.splice(i, 1); continue; }
     p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   }
+  const now = state.time?.elapsed;
   for (let i = sys.popups.length - 1; i >= 0; i -= 1) {
     const pop = sys.popups[i]; pop.age += dt;
-    if (pop.age >= pop.life) { sys.popups.splice(i, 1); continue; }
+    if (pop.age >= pop.life || (pop.bornAt != null && Number.isFinite(now) && now - pop.bornAt > pop.life)) {
+      sys.popups.splice(i, 1); continue;
+    }
     pop.y -= 18 * dt;
   }
   for (let i = sys.slashes.length - 1; i >= 0; i -= 1) {

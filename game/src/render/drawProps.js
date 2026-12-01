@@ -2,9 +2,42 @@
 
 import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
 import { chestHutAt } from '../systems/storage.js';
+import { tileAt } from '../world/terrain.js';
 import { drawPenOccupants } from './drawAnimals.js';
 import { drawItemIcon } from './hud.js';
 import { circ, ell, glow, line, miniBar, poly, rrect } from './shapes.js';
+
+function drawCoastalPine(ctx, x, y, rem, t, id, snow) {
+  ctx.save(); ctx.translate(x, y);
+  if (rem <= 0) {
+    ell(ctx, 2, 3, 9, 4.5, 0, 'rgba(12,20,18,0.32)');
+    rrect(ctx, -4.5, -3, 9, 6, 2, '#694A2E', '#2E1E10', 1.2);
+    ell(ctx, 0, -3, 4.5, 2.5, 0, '#CFAF86', '#4A311B', 1);
+    ctx.restore();
+    return;
+  }
+  const sway = Math.sin(t * 1.6 + id * 0.8) * 1.8;
+  const lean = 4.5 + (id % 3) * 1.4; // wind-bent coastal slant
+  const full = rem > 1;
+  // Long dramatic diagonal ground shadow for vertical island depth
+  ell(ctx, 13, 6, full ? 21 : 16, full ? 8.5 : 7, 0.24, 'rgba(8,18,16,0.36)');
+  // Wind-bent driftwood-pine trunk
+  ctx.lineCap = 'round';
+  line(ctx, 0, 5, lean * 0.5, -13, '#4E341E', 5);
+  line(ctx, -0.8, 4, lean * 0.5 - 0.8, -12, '#7D5838', 2);
+  // Layered wind-swept evergreen pine boughs (dusted with frost in snow!)
+  const tiers = full
+    ? [[lean * 0.45 + sway * 0.4, -10, 15, 8.5, '#1D382B', '#2B4F3B'],
+       [lean * 0.72 + sway * 0.7, -18, 12.5, 7.5, '#264937', '#386649'],
+       [lean + sway, -25, 9, 6.2, '#325C44', '#4A7D5B']]
+    : [[lean * 0.45 + sway * 0.5, -11, 12, 7.2, '#224132', '#335E45'],
+       [lean * 0.8 + sway * 0.9, -18, 8.5, 5.8, '#325C44', '#4A7D5B']];
+  for (const [bx, by, rx, ry, dark, lit] of tiers) {
+    poly(ctx, [[bx - rx, by + ry * 0.55], [bx + 2, by - ry], [bx + rx * 1.12, by + ry * 0.4], [bx, by + ry * 0.8]], dark, '#11221A', 1.3);
+    poly(ctx, [[bx - rx * 0.65, by + ry * 0.25], [bx + 2, by - ry * 0.92], [bx + rx * 0.78, by + ry * 0.15]], snow ? '#D6EAF5' : lit);
+  }
+  ctx.restore();
+}
 
 function drawWood(ctx, x, y, rem, id) {
   ctx.save(); ctx.translate(x, y); ctx.rotate((((id * 53) % 100) / 100) * 1.1 - 0.55);
@@ -101,11 +134,15 @@ function drawLoose(ctx, x, y, kind, t, id) {
 export function drawResources(ctx, state) {
   const t = state.time.elapsed;
   const maxW = VISUAL_TIMING.gather || 0.2;
+  const snow = (state.weather?.snowCover || 0) > 0.2 || state.weather?.kind === 'snow';
   for (const r of state.resources) {
     const wob = (r.wobbleTimer || 0) > 0 ? r.wobbleTimer / maxW : 0;
     if (wob > 0) { ctx.save(); const s = Math.sin(wob * Math.PI * 3) * 0.16 * wob; ctx.translate(r.x, r.y); ctx.scale(1 + s, 1 - s); ctx.translate(-r.x, -r.y); }
     if (r.loose) { if (r.remaining > 0) drawLoose(ctx, r.x, r.y, r.kind, t, r.id); }
-    else if (r.kind === 'wood') drawWood(ctx, r.x, r.y, r.remaining, r.id);
+    else if (r.kind === 'wood') {
+      if (tileAt(state.world, r.x, r.y) === 'sand') drawWood(ctx, r.x, r.y, r.remaining, r.id);
+      else drawCoastalPine(ctx, r.x, r.y, r.remaining, t, r.id, snow);
+    }
     else if (r.kind === 'stone') drawStone(ctx, r.x, r.y, r.remaining);
     else if (r.kind === 'reed') drawReed(ctx, r.x, r.y, r.remaining, t, r.id);
     else if (r.kind === 'berries') drawBerries(ctx, r.x, r.y, r.remaining);

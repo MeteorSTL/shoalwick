@@ -152,30 +152,40 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
   ctx.restore();
 }
 
-function buildCraftRows(x, topY, w) {
+const TAB_LABELS = { shelter: 'SHELTER', defense: 'TRAPS', supplies: 'TOOLS' };
+
+function buildCraftRows(x, topY, w, craftGroup = null) {
   const all = Object.keys(RECIPES);
-  const rowH = all.length > 12 ? 34 : all.length > 10 ? 36 : all.length > 7 ? 38 : 44;
-  const headerH = 30;
+  const filtered = craftGroup ? GROUPS.filter(([k]) => k === craftGroup) : GROUPS;
+  const visibleCount = filtered.reduce((n, [k]) => n + all.filter((id) => (RECIPES[id].group || 'supplies') === k).length, 0);
+  const rowH = craftGroup ? 42 : visibleCount > 12 ? 34 : visibleCount > 10 ? 36 : visibleCount > 7 ? 38 : 44;
+  const headerH = craftGroup ? 54 : 30;
   const groupH = 19;
+  const tabs = craftGroup ? GROUPS.map(([key], i) => {
+    const tw = Math.floor((w - 28) / 3);
+    return { key, label: TAB_LABELS[key], x: x + 10 + i * (tw + 4), y: topY + 26, w: tw, h: 22 };
+  }) : [];
   const rows = [];
   const recipeIds = [];
   const recipeRects = {};
   let y = topY + headerH;
-  for (const [key, label] of GROUPS) {
+  for (const [key, label] of filtered) {
     const ids = all.filter((id) => (RECIPES[id].group || 'supplies') === key);
     if (!ids.length) continue;
-    rows.push({ kind: 'header', label, x: x + 10, y, w: w - 20, h: groupH });
-    y += groupH;
+    if (!craftGroup) {
+      rows.push({ kind: 'header', label, x: x + 10, y, w: w - 20, h: groupH });
+      y += groupH;
+    }
     for (const id of ids) {
       const rect = { kind: 'recipe', id, x: x + 10, y, w: w - 20, h: rowH };
       rows.push(rect); recipeIds.push(id); recipeRects[id] = rect;
       y += rowH;
     }
   }
-  return { x, y: topY, w, h: (y - topY) + 8, headerH, rowH, groupH, rows, recipeIds, recipeRects };
+  return { x, y: topY, w, h: (y - topY) + 8, headerH, rowH, groupH, rows, tabs, craftGroup, recipeIds, recipeRects };
 }
 
-export function getHudLayout(viewW, viewH, state) {
+export function getHudLayout(viewW, viewH, state, ui = {}) {
   const s = 54; const gap = 6;
   const hw = INVENTORY_SLOTS * s + (INVENTORY_SLOTS - 1) * gap + 18;
   const hx = Math.round((viewW - hw) * 0.5);
@@ -183,15 +193,16 @@ export function getHudLayout(viewW, viewH, state) {
   const vitals = { x: 16, y: 14, w: 252, h: typeof state?.player?.warmth === 'number' ? 108 : 80 };
   const clock = { x: Math.round((viewW - 266) * 0.5), y: 14, w: 266, h: 60 };
   const camp = { x: viewW - 258, y: 14, w: 242, h: 78 };
-  const craft = buildCraftRows(16, vitals.y + vitals.h + 6, 392);
+  const craft = buildCraftRows(16, vitals.y + vitals.h + 6, 392, ui.craftGroup || null);
   const slots = Array.from({ length: INVENTORY_SLOTS }, (_, i) => ({ index: i, x: hx + 9 + i * (s + gap), y: hy + 9, w: s, h: s }));
   return { vitals, clock, camp, hotbar: { x: hx, y: hy, w: hw, h: s + 18 }, slots, craft };
 }
 
 export function hitTestHud(sx, sy, state, viewW, viewH, ui = {}) {
-  const { slots, craft } = getHudLayout(viewW, viewH, state);
+  const { slots, craft } = getHudLayout(viewW, viewH, state, ui);
   for (const s of slots) if (sx >= s.x && sx <= s.x + s.w && sy >= s.y && sy <= s.y + s.h) return { kind: 'slot', slot: s.index };
   if (ui.craftOpen && sx >= craft.x && sx <= craft.x + craft.w && sy >= craft.y && sy <= craft.y + craft.h) {
+    for (const t of craft.tabs || []) if (sx >= t.x && sx <= t.x + t.w && sy >= t.y && sy <= t.y + t.h) return { kind: 'craftGroup', group: t.key };
     for (const r of craft.rows) if (r.kind === 'recipe' && sy >= r.y && sy <= r.y + r.h) return { kind: 'recipe', recipe: r.id };
     return { kind: 'panel' };
   }
@@ -358,7 +369,15 @@ function drawCraftDrawer(ctx, state, rect) {
   ctx.save();
   ctx.font = `bold 13px ${SERIF}`; ctx.fillStyle = '#FFE4A8';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 17);
+  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 15);
+
+  for (const tab of rect.tabs || []) {
+    const active = tab.key === rect.craftGroup;
+    rrect(ctx, tab.x, tab.y, tab.w, tab.h, 4, active ? 'rgba(84,64,30,0.95)' : 'rgba(14,24,32,0.86)', active ? '#FFD375' : '#4E412A', active ? 1.5 : 1);
+    ctx.font = `10.5px ${UI}`; ctx.textAlign = 'center';
+    ctx.fillStyle = active ? '#FFF2C8' : '#8FA3AE';
+    ctx.fillText(tab.label, tab.x + tab.w * 0.5, tab.y + tab.h * 0.5 + 0.5);
+  }
 
   for (const row of rect.rows) {
     if (row.kind === 'header') {
@@ -402,22 +421,29 @@ function drawCraftDrawer(ctx, state, rect) {
   ctx.restore();
 }
 
-function drawBossBar(ctx, state, viewW, clk) {
+function drawBossBar(ctx, state, viewW, clk, fx = null) {
   const boss = state.creatures.find((c) => c.kind === 'wickeater' || c.boss);
-  if (!boss) return;
+  const dissolve = !boss && fx?.dissolves?.length ? fx.dissolves[0] : null;
+  if (!boss && !dissolve) return;
   const w = 360; const x = Math.round((viewW - w) * 0.5); const y = clk.y + clk.h + 8;
-  const rat = Math.max(0, Math.min(1, boss.health / Math.max(1, boss.maxHealth)));
+  const defeated = Boolean(dissolve);
+  const maxHp = boss ? boss.maxHealth : 300;
+  const hp = boss ? boss.health : 0;
+  const rat = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
   drawBrassPanel(ctx, x, y, w, 38, 7);
   ctx.save();
-  ctx.font = `bold 12px ${SERIF}`; ctx.fillStyle = '#FFD480'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('THE WICKEATER', x + 14, y + 12);
-  ctx.font = `11px ${UI}`; ctx.fillStyle = '#FFE4A8'; ctx.textAlign = 'right';
-  ctx.fillText(`${Math.ceil(boss.health)} / ${boss.maxHealth}`, x + w - 14, y + 12);
-  rrect(ctx, x + 12, y + 21, w - 24, 10, 3, '#100A06', '#9C6B28', 1);
+  ctx.font = `bold 12px ${SERIF}`; ctx.fillStyle = defeated ? '#FFE884' : '#FFD480'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(defeated ? 'THE WICKEATER · DEFEATED' : 'THE WICKEATER', x + 14, y + 12);
+  ctx.font = `11px ${UI}`; ctx.fillStyle = defeated ? '#A8F0B4' : '#FFE4A8'; ctx.textAlign = 'right';
+  ctx.fillText(`${Math.ceil(hp)} / ${maxHp}`, x + w - 14, y + 12);
+  rrect(ctx, x + 12, y + 21, w - 24, 10, 3, '#100A06', defeated ? '#D9AD5B' : '#9C6B28', 1);
   if (rat > 0) {
     const g = ctx.createLinearGradient(x + 12, y, x + w - 12, y);
     g.addColorStop(0, '#B85214'); g.addColorStop(0.55, '#EB8A28'); g.addColorStop(1, '#FFE47A');
     rrect(ctx, x + 13, y + 22, Math.max(4, (w - 26) * rat), 8, 2, g);
+  } else if (defeated) {
+    const fade = Math.max(0, 1 - dissolve.age / dissolve.life);
+    rrect(ctx, x + 13, y + 22, w - 26, 8, 2, `rgba(255,212,110,${0.25 * fade})`);
   }
   ctx.restore();
 }
@@ -470,7 +496,7 @@ function drawCooldownRing(ctx, cx, cy, r, cd, maxCd, tag, kind, boosted = false)
 }
 
 export function drawHud(ctx, state, viewW, viewH, ui = {}) {
-  const layout = getHudLayout(viewW, viewH, state);
+  const layout = getHudLayout(viewW, viewH, state, ui);
   const p = state.player;
   drawBrassPanel(ctx, layout.vitals.x, layout.vitals.y, layout.vitals.w, layout.vitals.h);
   drawVitalBar(ctx, layout.vitals.x + 12, layout.vitals.y + 15, layout.vitals.w - 24, 'HEALTH', p.health, SURVIVOR.maxHealth, '#ED584A', '#B52B22', 'heart');
@@ -485,7 +511,7 @@ export function drawHud(ctx, state, viewW, viewH, ui = {}) {
   drawCooldownRing(ctx, cdX, cdY, 20, p.attackCooldown, COMBAT.cooldown, 'ATK', 'atk');
   drawCooldownRing(ctx, cdX + 50, cdY, 20, p.dashCooldown, DASH.cooldown, 'DASH', 'dash', p.dashTimer > 0 || p.pierceWindow > 0);
   drawClockPanel(ctx, state, layout.clock);
-  drawBossBar(ctx, state, viewW, layout.clock);
+  drawBossBar(ctx, state, viewW, layout.clock, ui.fx || null);
   drawCampPanel(ctx, state, layout.camp);
   drawHotbar(ctx, state, layout);
   if (ui.craftOpen) drawCraftDrawer(ctx, state, layout.craft);

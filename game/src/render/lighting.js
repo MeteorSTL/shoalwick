@@ -60,18 +60,20 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
   }
   if (state.lights.length) {
     const d = state.time.phase === 'day'; const u = state.time.phase === 'dusk';
-    const warm = d ? 0.1 : u ? 0.30 : 0.32; const core = d ? 0.14 : u ? 0.38 : 0.44;
-    const exp = state.weather.kind === 'fog' ? 1.16 : 1;
+    const warm = d ? 0.08 : u ? 0.22 : 0.24; const core = d ? 0.1 : u ? 0.24 : 0.28;
+    const exp = state.weather.kind === 'fog' ? 1.14 : 1;
     for (const pass of [0, 1]) {
       ctx.save(); if (pass) ctx.globalCompositeOperation = 'screen';
       for (const l of state.lights) {
         const pos = worldToScreen(cam, l.x, l.y, vw, vh);
         const lan = l.kind === 'lantern';
-        const r = l.radius * (pass ? 0.88 : 1) * cam.zoom * (lan ? 1 : 1 + Math.sin(t * 12 + (l.id || 1)) * 0.03) * exp;
-        const a = pass ? core : warm;
+        const torch = l.kind === 'torch';
+        const r = l.radius * (pass ? 0.85 : 1) * cam.zoom * (lan ? 1 : 1 + Math.sin(t * 12 + (l.id || 1)) * 0.03) * exp;
+        // Keep handheld torch bloom gentle so it never washes out the keeper's yellow hat & coat
+        const a = (pass ? core : warm) * (torch ? 0.45 : 1);
         glow(ctx, pos.x, pos.y, r,
-          lan ? `rgba(255,${pass ? 238 : 214},${pass ? 168 : 112},${a * 0.9})` : `rgba(255,${pass ? 188 : 168},${pass ? 78 : 62},${a})`,
-          lan ? `rgba(242,166,58,${a * 0.4})` : `rgba(234,112,34,${a * 0.46})`,
+          lan ? `rgba(255,${pass ? 236 : 212},${pass ? 162 : 108},${a * 0.88})` : `rgba(255,${pass ? 184 : 164},${pass ? 72 : 56},${a})`,
+          lan ? `rgba(242,166,58,${a * 0.38})` : `rgba(234,112,34,${a * 0.42})`,
           lan ? 'rgba(220,120,36,0)' : 'rgba(180,62,18,0)');
       }
       ctx.restore();

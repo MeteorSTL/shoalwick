@@ -53,8 +53,8 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   drawWeather(ctx, state, width, height);
   if (!hud) return;
   drawThreatIndicators(ctx, state, camera, width, height);
-  drawHud(ctx, state, width, height, { craftOpen: Boolean(controls?.craftOpen) });
+  drawHud(ctx, state, width, height, { craftOpen: Boolean(controls?.craftOpen), craftGroup: controls?.craftGroup || null, fx });
   const chest = controls ? openChest(controls, state) : null;
   if (chest) drawChestPanel(ctx, view, chest);
-  if (controls?.log && !controls.craftOpen) drawCampLog(ctx, view, controls.log);
+  if (controls?.log && (!controls.craftOpen || controls.craftGroup)) drawCampLog(ctx, view, controls.log);
 }
