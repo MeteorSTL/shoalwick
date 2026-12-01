@@ -4,7 +4,7 @@ import { generateTerrain } from './world/terrain.js';
 import { dropInventoryStack, gatherResource, generateResources, regrowResources } from './world/resources.js';
 import { advanceTime, createFog, createTime } from './world/daynight.js';
 import { createWeather, updateSnowCover, updateWeather } from './world/weather.js';
-import { createPlayer, updatePlayer } from './entities/player.js';
+import { createPlayer, startDash, updatePlayer } from './entities/player.js';
 import { disperseCreatures, spawnNightCreatures, updateCreatures } from './entities/creatures.js';
 import { replenishWildlife, updateAnimals } from './entities/animals.js';
 import { attackDirection } from './systems/combat.js';
@@ -16,6 +16,7 @@ import { placeBait, expireBait } from './systems/bait.js';
 import { captureAnimal, updatePens } from './systems/pen.js';
 import { transferChest } from './systems/storage.js';
 import { triggerStakeBeds } from './systems/stakeBed.js';
+import { throwSpear, updateProjectiles } from './systems/projectiles.js';
 
 export function createState(seed = DEFAULT_SEED) {
   seed = normalizeSeed(seed);
@@ -25,7 +26,7 @@ export function createState(seed = DEFAULT_SEED) {
     seed, status: 'playing', deathCause: null, nextId: resources.length + 1,
     time: createTime(), fog: createFog(), weather: createWeather(), world, resources,
     player: createPlayer(world.spawn), inventory: createInventory(),
-    buildings: [], creatures: [], animals: [], baits: [], lights: [], events: [],
+    buildings: [], creatures: [], animals: [], baits: [], lights: [], projectiles: [], events: [],
   };
   replenishWildlife(state);
   return state;
@@ -57,6 +58,7 @@ export function stepSimulation(state, { moveX = 0, moveY = 0, actions = [] } = {
   if (state.time.waveDay !== state.time.day &&
       (state.time.phase === 'night' || (state.time.phase === 'dusk' && state.time.phaseProgress >= WAVE.duskProgress))) spawnNightCreatures(state);
   if (changed && state.time.phase === 'dawn') disperseCreatures(state);
+  updateProjectiles(state);
   if (state.creatures.length) {
     triggerStakeBeds(state);
     updateCreatures(state);
@@ -74,6 +76,8 @@ function applyAction(state, action) {
     case 'interact': return interact(state, action.x, action.y);
     case 'attack':
     case 'strike': return attackDirection(state, action.x, action.y);
+    case 'dash': return startDash(state);
+    case 'throw': return throwSpear(state, action.x, action.y);
     case 'capture': return captureAnimal(state, action.targetId, action.penId);
     case 'drop': return dropInventoryStack(state, action.slot);
     case 'transfer': return transferChest(state, action);

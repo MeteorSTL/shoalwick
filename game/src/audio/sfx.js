@@ -67,6 +67,9 @@ function burst(a, ft, f0, f1, q, dur, gain, d = 0) {
 // Compact procedural sound recipes: ['t', type, f0, f1, dur, gain, delay] | ['n', filter, f0, f1, q, dur, gain, delay]
 const SFX = {
   swing: [['n', 'bandpass', 1500, 420, 1.4, 0.1, 0.14]],
+  dash: [['n', 'bandpass', 950, 2200, 1.2, 0.14, 0.18], ['t', 'sine', 240, 420, 0.1, 0.12]],
+  throw: [['n', 'bandpass', 1900, 620, 1.8, 0.12, 0.18], ['t', 'triangle', 480, 260, 0.1, 0.12]],
+  pierce: [['t', 'sawtooth', 260, 62, 0.18, 0.28], ['n', 'bandpass', 2400, 520, 1.3, 0.16, 0.24]],
   snared: [['t', 'triangle', 780, 240, 0.14, 0.22], ['n', 'bandpass', 1800, 600, 2.2, 0.1, 0.2]],
   rearm: [['t', 'triangle', 520, 740, 0.08, 0.15]],
   transfer: [['t', 'triangle', 520, 740, 0.08, 0.15]],
@@ -120,6 +123,8 @@ export function playEventSounds(audio, state) {
     } else if (ev.type === 'phase') {
       if (ev.phase === 'dusk' || ev.phase === 'night') tone(audio, 'sine', 220, 164, 0.45, 0.14);
       else if (ev.phase === 'dawn') tone(audio, 'sine', 440, 587, 0.35, 0.14);
+    } else if (ev.type === 'hit' && (ev.pierce || ev.lunge || ev.dashStrike)) {
+      playRecipe(audio, SFX.pierce);
     } else if (SFX[ev.type]) playRecipe(audio, SFX[ev.type]);
   }
 }

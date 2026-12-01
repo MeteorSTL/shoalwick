@@ -1,4 +1,4 @@
-import { BUILDINGS, STEP, SURVIVOR, WARMTH } from '../config.js';
+import { BUILDINGS, DASH, STEP, SURVIVOR, WARMTH } from '../config.js';
 import { overlaps } from '../systems/building.js';
 import { isWalkable } from '../world/terrain.js';
 
@@ -7,27 +7,58 @@ export function createPlayer({ x, y }) {
     x, y, radius: SURVIVOR.radius, facingX: 0, facingY: 1, moving: false,
     vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null, swingAngle: Math.PI / 2, shelterId: null,
     health: SURVIVOR.maxHealth, hunger: SURVIVOR.maxHunger, warmth: WARMTH.max, maxWarmth: WARMTH.max,
-    hurtFor: 0, attackCooldown: 0, torchFuel: 0,
+    hurtFor: 0, attackCooldown: 0, dashCooldown: 0, dashTimer: 0, dashX: 0, dashY: 0, pierceWindow: 0, torchFuel: 0,
   };
 }
 
 export function updatePlayer(state, moveX, moveY) {
   const { player } = state;
   player.hurtFor = Math.max(0, player.hurtFor - STEP);
-  player.attackCooldown = Math.max(0, player.attackCooldown - STEP);
+  player.attackCooldown = countDown(player.attackCooldown);
+  player.dashCooldown = countDown(player.dashCooldown);
+  player.pierceWindow = countDown(player.pierceWindow);
   player.swingTimer = Math.max(0, player.swingTimer - STEP);
   if (player.swingTimer === 0) player.swingKind = null;
   player.moving = false;
   player.vx = 0;
   player.vy = 0;
+  if (player.dashTimer > 0) {
+    const distance = DASH.speed * Math.min(STEP, player.dashTimer);
+    movePlayer(state, player.dashX * distance, player.dashY * distance);
+    player.dashTimer = player.moving ? countDown(player.dashTimer) : 0;
+    if (!player.moving) player.pierceWindow = Math.min(player.pierceWindow, DASH.pierceGrace);
+    return;
+  }
   if (!Number.isFinite(moveX) || !Number.isFinite(moveY)) return;
   const length = Math.hypot(moveX, moveY);
   if (length === 0) return;
   player.facingX = moveX / length;
   player.facingY = moveY / length;
   const distance = SURVIVOR.speed * STEP * Math.min(1, length);
+  movePlayer(state, player.facingX * distance, player.facingY * distance);
+}
+
+export function startDash(state) {
+  const { player } = state;
+  if (player.dashCooldown > 0) return 'dashCooldown';
+  const { x, y, facingX, facingY } = player;
+  player.dashX = facingX;
+  player.dashY = facingY;
+  player.dashCooldown = DASH.cooldown;
+  player.dashTimer = DASH.duration;
+  player.pierceWindow = DASH.duration + DASH.pierceGrace;
+  state.events.push({ type: 'dash', x, y, angle: Math.atan2(facingY, facingX) });
+  return null;
+}
+
+function countDown(seconds) {
+  return seconds <= STEP + 1e-9 ? 0 : seconds - STEP;
+}
+
+function movePlayer(state, moveX, moveY) {
+  const { player } = state;
   const { x, y } = player;
-  player.moving = moveBody(state, player, player.facingX * distance, player.facingY * distance);
+  player.moving = moveBody(state, player, moveX, moveY);
   const dx = player.x - x;
   const dy = player.y - y;
   player.vx = dx / STEP;

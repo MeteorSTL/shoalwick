@@ -8,12 +8,12 @@ const SANS = '"Trebuchet MS", "Segoe UI", sans-serif';
 const CONTROLS = [
   ['WASD', 'Move'],
   ['Left click', 'Gather · Strike · Place'],
+  ['Right click', 'Throw spear · (hotbar) Drop'],
+  ['Space', 'Dash (strike after it to pierce)'],
   ['C', 'Craft'],
   ['1 - 7 / Wheel', 'Choose item'],
-  ['E', 'Eat'],
-  ['F', 'Stoke nearest fire'],
-  ['T', 'Light a torch'],
-  ['Q', 'Toss raw fish at the cursor'],
+  ['E · F · T', 'Eat · Stoke fire · Torch'],
+  ['Q · X', 'Place lure · Drop stack'],
   ['Esc', 'Pause'],
 ];
 

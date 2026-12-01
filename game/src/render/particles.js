@@ -16,8 +16,8 @@ export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
   sys.popups.push({ x, y, text, color, age: 0, life: 1.05 });
 }
 
-export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA') {
-  sys.slashes.push({ x, y, angle, radius, color, age: 0, life: 0.18 });
+export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA', style = 'arc') {
+  sys.slashes.push({ x, y, angle, radius, color, style, age: 0, life: style === 'pierce' ? 0.24 : style === 'punch' ? 0.13 : 0.18 });
 }
 
 function burst(sys, x, y, n, color, v0, v1, s0, s1, l0, l1, g = 0) {
@@ -36,11 +36,28 @@ export function ingestEvents(sys, state, cam = null) {
         burst(sys, ev.x, ev.y, 7, GATHER_COL[ev.item] || '#E8D5A7', 22, 68, 2, 4, 0.25, 0.5, 40);
         addFloatingText(sys, ev.x, ev.y - 12, `+${ev.count || 1} ${ITEMS[ev.item]?.label || ev.item}`, '#FFF2C2');
         break;
-      case 'swing': case 'strike':
-        addSlashArc(sys, p.x, p.y, Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1),
-          Number.isFinite(ev.reach) ? Math.min(82, ev.reach * 0.56) : (ev.kind === 'glassSpear' ? 72 : ev.kind === 'spear' ? 58 : 32),
-          ev.kind === 'glassSpear' ? '#9CF7EE' : '#EAF7FC');
+      case 'swing': case 'strike': {
+        const a = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1);
+        const pierce = ev.pierce;
+        if (ev.kind === 'unarmed' && !pierce) {
+          addSlashArc(sys, p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, a, 14, '#F5E8CE', 'punch');
+          burst(sys, p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 4, '#F5E8CE', 18, 46, 1.5, 2.8, 0.12, 0.22);
+        } else {
+          const glass = ev.kind === 'glassSpear';
+          const r = Number.isFinite(ev.reach) ? Math.min(86, ev.reach * 0.56) : (glass ? 72 : 56);
+          addSlashArc(sys, p.x, p.y, a, pierce ? Math.max(76, r * 1.15) : r, pierce ? (glass ? '#A8FFF6' : '#FFE484') : (glass ? '#9CF7EE' : '#EAF7FC'), pierce ? 'pierce' : 'arc');
+          if (pierce && cam) addCameraShake(cam, 5.5);
+        }
         break;
+      }
+      case 'dash':
+        burst(sys, p.x, p.y + 8, 9, '#C9DCE6', 24, 72, 2, 4.2, 0.2, 0.42);
+        break;
+      case 'throw': {
+        const a = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1);
+        burst(sys, p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, 6, ev.item === 'glassSpear' ? '#9CF7EE' : '#E8F4FA', 22, 64, 1.6, 3.2, 0.16, 0.3);
+        break;
+      }
       case 'snared': case 'snare':
         burst(sys, ev.x, ev.y, 10, '#E5C67E', 24, 72, 2, 3.8, 0.25, 0.5);
         addFloatingText(sys, ev.x, ev.y - 16, 'SNARED!', '#FFE08A');
@@ -51,10 +68,10 @@ export function ingestEvents(sys, state, cam = null) {
         break;
       case 'hit': {
         const big = ev.kind === 'lurker' || ev.kind === 'wickeater';
-        burst(sys, ev.x, ev.y, 10, ev.kind === 'wickeater' ? '#FFC84D' : big ? '#FF6B93' : '#8CF5EA', 36, 98, 2, 4.2, 0.2, 0.45);
-        addSlashArc(sys, p.x, p.y, Math.atan2(ev.y - p.y, ev.x - p.x), 48, '#F2FAFC');
-        if (ev.damage) addFloatingText(sys, ev.x, ev.y - 16, `-${ev.damage}`, '#FFD580');
-        if (cam) addCameraShake(cam, big ? 5 : 3);
+        const pierce = ev.pierce;
+        burst(sys, ev.x, ev.y, pierce ? 16 : 9, pierce ? '#FFE484' : ev.kind === 'wickeater' ? '#FFC84D' : big ? '#FF6B93' : '#8CF5EA', 36, pierce ? 128 : 96, 2, pierce ? 5 : 4.2, 0.2, pierce ? 0.52 : 0.42);
+        if (ev.damage) addFloatingText(sys, ev.x, ev.y - 16, pierce ? `PIERCE -${ev.damage}!` : `-${ev.damage}`, pierce ? '#FFE878' : '#FFD580');
+        if (cam) addCameraShake(cam, pierce ? 8 : big ? 5 : 3);
         break;
       }
       case 'kill': {
@@ -137,8 +154,22 @@ export function drawParticles(ctx, sys) {
   }
   for (const s of sys.slashes) {
     const t = s.age / s.life;
-    ctx.save(); ctx.globalAlpha = Math.max(0, (1 - t) * 0.9); ctx.strokeStyle = s.color; ctx.lineWidth = 4 * (1 - t * 0.5); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - 0.72, s.angle + 0.72); ctx.stroke();
+    ctx.save(); ctx.globalAlpha = Math.max(0, (1 - t) * 0.92); ctx.strokeStyle = s.color; ctx.lineCap = 'round';
+    if (s.style === 'pierce') {
+      // Blazing tapered dash-pierce lance thrust + shockwave ring
+      ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.moveTo(8, -5 * (1 - t)); ctx.lineTo(s.radius, 0); ctx.lineTo(8, 5 * (1 - t)); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 2.6 * (1 - t * 0.4);
+      ctx.beginPath(); ctx.arc(s.radius * 0.72, 0, 10 + t * 18, -0.9, 0.9); ctx.stroke();
+    } else if (s.style === 'punch') {
+      // Compact unarmed jab impact (distinct from spear sweep)
+      ctx.lineWidth = 3.2 * (1 - t * 0.5);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 6, s.angle - 0.45, s.angle + 0.45); ctx.stroke();
+    } else {
+      ctx.lineWidth = 4 * (1 - t * 0.5);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - 0.65, s.angle + 0.65); ctx.stroke();
+    }
     ctx.restore();
   }
 }

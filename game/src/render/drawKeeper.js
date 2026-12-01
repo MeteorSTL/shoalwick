@@ -15,7 +15,7 @@ function drawSpear(ctx, flip, angle, thrust, glass) {
 
 export function drawPlayer(ctx, state) {
   const p = state.player; const t = state.time.elapsed;
-  const fx = p.facingX || 1; const fy = p.facingY || 0;
+  const { facingX: fx, facingY: fy } = p;
   const aim = (p.swingTimer || 0) > 0 && Number.isFinite(p.swingAngle) ? p.swingAngle : Math.atan2(fy, fx);
   const flip = Math.cos(aim) < -0.15 ? -1 : 1;
   const stride = p.moving ? Math.sin(Number.isFinite(p.walkPhase) ? p.walkPhase * Math.PI * 2 : t * 14) : 0;
@@ -23,13 +23,30 @@ export function drawPlayer(ctx, state) {
   const sp = (p.swingTimer || 0) > 0 ? p.swingTimer / (VISUAL_TIMING.swing || 0.22) : 0;
   const thrust = sp > 0 ? Math.sin(sp * Math.PI) * (p.swingKind === 'glassSpear' ? 16 : p.swingKind === 'spear' ? 13 : 7) : 0;
   const hurt = p.hurtFor > 0.55;
+  const dashing = p.dashTimer > 0;
+  const dashBoost = p.pierceWindow > 0;
   const selItem = state.inventory.slots[state.inventory.selected]?.item;
   const hasGlass = selItem === 'glassSpear' || state.inventory.slots.some((s) => s?.item === 'glassSpear' && s.count > 0);
   const spear = hasGlass || state.inventory.slots.some((s) => s?.item === 'spear' && s.count > 0);
   const glass = selItem === 'glassSpear' || (hasGlass && selItem !== 'spear');
   const lit = p.torchFuel > 0 || selItem === 'torch';
 
+  // Translucent dash afterimages trailing behind the keeper during a dash
+  if (dashing) {
+    const dirA = Math.atan2(p.dashY, p.dashX);
+    ctx.save();
+    for (const [dist, alpha] of [[12, 0.36], [24, 0.18]]) {
+      const ax = p.x - Math.cos(dirA) * dist;
+      const ay = p.y - Math.sin(dirA) * dist;
+      ctx.globalAlpha = alpha;
+      ell(ctx, ax, ay + 2, 11, 11, 0, '#3C5F78');
+      ell(ctx, ax, ay - 13, 11, 6, 0, '#F0B848');
+    }
+    ctx.restore();
+  }
+
   ctx.save(); ctx.translate(p.x, p.y);
+  if (dashBoost && spear) glow(ctx, 0, -2, 22, 'rgba(255,224,128,0.28)', 'rgba(255,224,128,0)');
   ell(ctx, 0, 12, 15, 7, 0, 'rgba(7,13,18,0.48)');
   ell(ctx, -4.5, 10 + stride * 2.4, 4.2, 3, 0, '#182028', '#0A0F14', 1.2);
   ell(ctx, 4.5, 10 - stride * 2.4, 4.2, 3, 0, '#182028', '#0A0F14', 1.2);

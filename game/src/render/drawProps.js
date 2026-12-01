@@ -1,7 +1,7 @@
 // Coastal resources, baits, player structures (Campfire, Hut, Snare, Stake Bed, Chest, Pen), and previews.
 
 import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
-import { storageOwner, chestHutAt } from '../systems/storage.js';
+import { chestHutAt } from '../systems/storage.js';
 import { drawPenOccupants } from './drawAnimals.js';
 import { drawItemIcon } from './hud.js';
 import { circ, ell, glow, line, miniBar, poly, rrect } from './shapes.js';
@@ -80,6 +80,17 @@ function drawMistglass(ctx, x, y, rem, t, id) {
 
 function drawLoose(ctx, x, y, kind, t, id) {
   const bob = Math.sin(t * 3.2 + id) * 1.4;
+  if (kind === 'spear' || kind === 'glassSpear') {
+    const glass = kind === 'glassSpear';
+    ctx.save(); ctx.translate(x, y);
+    ell(ctx, 0, 5, 11, 4.5, 0, 'rgba(10,16,20,0.36)');
+    ctx.rotate(-0.65);
+    line(ctx, -14, 0, 12, 0, glass ? '#4B606E' : '#754F2C', 3);
+    if (glass) glow(ctx, 14, 0, 11, 'rgba(126,242,230,0.55)', 'rgba(126,242,230,0)');
+    poly(ctx, [[20, 0], [10, -4.2], [12, 0], [10, 4.2]], glass ? '#6AE6DA' : '#E8F4FA', glass ? '#144B52' : '#243542', 1.2);
+    ctx.restore();
+    return;
+  }
   ctx.save(); ctx.translate(x, y + bob);
   ell(ctx, 0, 6 - bob, 8.5, 4, 0, 'rgba(10,16,20,0.36)');
   circ(ctx, 0, 0, 8.5, 'rgba(20,30,36,0.72)', '#B88D4B', 1.2);
@@ -213,17 +224,7 @@ function drawStakeBed(ctx, b) {
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 16, 26, b.health / b.maxHealth, '#E66B4C');
 }
 
-function drawChest(ctx, b, state) {
-  // Visual timber deck brace linking the Sea Chest snugly to its parent Driftwood Hut
-  const hut = storageOwner(state, b);
-  if (hut) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, 'rgba(66,44,24,0.85)', 8);
-    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, '#9E7449', 4.5);
-    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, '#D9B15E', 1.2);
-    ctx.restore();
-  }
+function drawChest(ctx, b) {
   ctx.save(); ctx.translate(b.x, b.y);
   ell(ctx, 1, 8, 16, 7, 0, 'rgba(10,16,20,0.42)');
   rrect(ctx, -14, -9, 28, 19, 3, '#7A5230', '#2E1D0E', 1.6);
@@ -260,6 +261,20 @@ const BUILD_DRAW = {
   chest: (ctx, b, _, st) => drawChest(ctx, b, st), pen: drawPen,
 };
 
+function drawThrownSpears(ctx, state) {
+  for (const { x, y, angle, item } of state.projectiles) {
+    const glass = item === 'glassSpear';
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    // Flight motion trail
+    ctx.lineCap = 'round';
+    line(ctx, -12, 0, -34, 0, glass ? 'rgba(140,245,234,0.62)' : 'rgba(232,244,250,0.52)', 2.4);
+    line(ctx, -16, 0, 14, 0, glass ? '#4B606E' : '#754F2C', 3);
+    if (glass) glow(ctx, 18, 0, 10, 'rgba(126,242,230,0.7)', 'rgba(126,242,230,0)');
+    poly(ctx, [[24, 0], [12, -4.6], [14.5, 0], [12, 4.6]], glass ? '#6AE6DA' : '#E8F4FA', glass ? '#144B52' : '#243542', 1.2);
+    ctx.restore();
+  }
+}
+
 export function drawBuildings(ctx, state) {
   const t = state.time.elapsed;
   const maxH = VISUAL_TIMING.hit || 0.18;
@@ -269,6 +284,7 @@ export function drawBuildings(ctx, state) {
     BUILD_DRAW[b.kind]?.(ctx, b, t, state);
     if (hit > 0) { circ(ctx, b.x, b.y, (b.radius || 16) + 2, `rgba(255,232,214,${0.42 * hit})`); ctx.restore(); }
   }
+  drawThrownSpears(ctx, state);
 }
 
 export function drawBuildPreview(ctx, state, preview) {
@@ -277,7 +293,7 @@ export function drawBuildPreview(ctx, state, preview) {
   const { x, y, valid } = preview;
   ctx.save();
   if (spec.light) { ctx.setLineDash([7, 6]); circ(ctx, x, y, spec.light, null, valid ? 'rgba(255,218,122,0.58)' : 'rgba(242,109,99,0.45)', 1.8); ctx.setLineDash([]); }
-  // Show valid attachment rings around Driftwood Huts when placing a Sea Chest
+  // Show attachment rings & dashed link ONLY during chest build preview (never after built)
   if (preview.kind === 'chest') {
     ctx.setLineDash([6, 5]);
     for (const h of state.buildings) {
@@ -285,13 +301,14 @@ export function drawBuildPreview(ctx, state, preview) {
       circ(ctx, h.x, h.y, spec.attachmentReach, null, 'rgba(240,204,116,0.68)', 1.8);
       circ(ctx, h.x, h.y, h.radius + spec.radius, null, 'rgba(240,204,116,0.42)', 1.2);
     }
+    const owner = valid ? chestHutAt(state, x, y) : null;
+    if (owner) line(ctx, x, y, owner.x, owner.y, '#96F0A6', 2.4);
     ctx.setLineDash([]);
   }
   circ(ctx, x, y, spec.radius || 16, valid ? 'rgba(116,224,148,0.35)' : 'rgba(232,90,82,0.35)', valid ? '#7EE89B' : '#F26D63', 2);
   ctx.globalAlpha = 0.65;
   const ghost = { id: 0, kind: preview.kind, x, y, radius: spec.radius, health: spec.health, maxHealth: spec.health,
     fuel: spec.fuel || 0, maxFuel: spec.maxFuel || 1, armed: true };
-  if (preview.kind === 'chest' && valid) ghost.hutId = chestHutAt(state, x, y)?.id;
   BUILD_DRAW[preview.kind]?.(ctx, ghost, state.time.elapsed, state);
   ctx.restore();
 }

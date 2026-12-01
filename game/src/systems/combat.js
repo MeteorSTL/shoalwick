@@ -11,6 +11,8 @@ export function attackDirection(state, x, y) {
   const item = selectedItem(inventory);
   const kind = Object.hasOwn(COMBAT.strikes, item) ? item : 'unarmed';
   const { reach, arc, damage } = COMBAT.strikes[kind];
+  const piercing = kind !== 'unarmed' && player.pierceWindow > 0;
+  if (piercing) player.pierceWindow = 0;
   const cosine = Math.cos(arc);
   const dx = x - player.x;
   const dy = y - player.y;
@@ -21,7 +23,7 @@ export function attackDirection(state, x, y) {
   player.swingAngle = angle;
   player.facingX = Math.cos(angle);
   player.facingY = Math.sin(angle);
-  state.events.push({ type: 'swing', x: player.x, y: player.y, angle, reach, kind: player.swingKind });
+  state.events.push({ type: 'swing', x: player.x, y: player.y, angle, reach, kind, pierce: piercing });
 
   let target = null;
   let nearest = Infinity;
@@ -35,20 +37,23 @@ export function attackDirection(state, x, y) {
     nearest = distance;
   }
   if (target) {
-    damageCreature(state, target, damage, 'strike');
+    const { id, kind: targetKind, x, y } = target;
+    const dealt = damageCreature(state, target, piercing ? Math.round(damage * COMBAT.pierce.damageScale) : damage, 'strike', piercing);
+    if (piercing) state.events.push({ type: 'pierce', id, kind: targetKind, item, x, y, angle, damage: dealt });
     if (target.health > 0 && !(target.snaredFor > 0)) {
-      moveBody(state, target, player.facingX * COMBAT.knockback, player.facingY * COMBAT.knockback);
+      const distance = piercing ? COMBAT.pierce.knockback : COMBAT.knockback;
+      moveBody(state, target, player.facingX * distance, player.facingY * distance);
     }
   }
   return null;
 }
 
-export function damageCreature(state, creature, damage, source) {
+export function damageCreature(state, creature, damage, source, pierce = false) {
   damage = Math.min(creature.health, damage);
   creature.health -= damage;
   creature.hitTimer = VISUAL_TIMING.hit;
-  if (source === 'strike') {
-    state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage });
+  if (source === 'strike' || source === 'throw') {
+    state.events.push({ type: 'hit', id: creature.id, kind: creature.kind, x: creature.x, y: creature.y, damage, source, pierce });
   }
   if (creature.health === 0) {
     const { id, kind, x, y } = creature;

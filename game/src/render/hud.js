@@ -1,6 +1,6 @@
 // Weathered brass & slate nautical HUD: vitals, clock, boss bar, 7-slot hotbar, grouped craft drawer.
 
-import { INVENTORY_SLOTS, ITEMS, RECIPES, SURVIVOR } from '../config.js';
+import { COMBAT, DASH, INVENTORY_SLOTS, ITEMS, RECIPES, SURVIVOR } from '../config.js';
 import { canCraft } from '../systems/crafting.js';
 import { countItem } from '../systems/inventory.js';
 import { circ, ell, line, poly, rrect } from './shapes.js';
@@ -276,8 +276,8 @@ function drawCampPanel(ctx, state, r) {
     ctx.fillText(state.time.phase === 'day' ? 'CAMP: NO FIRE BUILT' : 'WARNING: LIGHT A FIRE!', bx, by + 12);
   }
   ctx.font = `11px ${UI}`; ctx.fillStyle = '#A8BCC7';
-  ctx.fillText('WASD Move · LMB Act/Strike · Q Lure', bx, r.y + 52);
-  ctx.fillText('C Craft · F Stoke · E Eat · X Drop', bx, r.y + 66);
+  ctx.fillText('WASD Move · Space Dash · Q Lure', bx, r.y + 52);
+  ctx.fillText('LMB Act · RMB Throw · C Craft · X Drop', bx, r.y + 66);
   ctx.restore();
 }
 
@@ -297,8 +297,8 @@ function selectedHint(slot, elapsed) {
   if (d?.health && !d?.hunger) return `${n} — Press [E] to Heal (+${d.health} Health)`;
   if (d?.hunger) return `${n} — Press [E] to Eat (+${d.hunger} Hunger${d.health ? ` · +${d.health} HP` : ''})`;
   if (slot.item === 'mistglass') return `${n} — for Lantern Post / Glass Spear`;
-  if (slot.item === 'glassSpear') return `${n} — Equipped (LMB Crystal Strike)`;
-  if (slot.item === 'spear') return `${n} — Equipped (LMB to Strike)`;
+  if (slot.item === 'glassSpear') return `${n} — LMB Crystal Strike · RMB Throw`;
+  if (slot.item === 'spear') return `${n} — LMB Strike · RMB Throw`;
   return `${n} — Press [C] to Craft`;
 }
 
@@ -409,6 +409,53 @@ function drawBossBar(ctx, state, viewW, clk) {
   ctx.restore();
 }
 
+function drawCooldownRing(ctx, cx, cy, r, cd, maxCd, tag, kind, boosted = false) {
+  const frac = maxCd > 0 ? Math.max(0, Math.min(1, cd / maxCd)) : 0;
+  const ready = frac <= 0.005;
+  ctx.save();
+  // Dark slate dial + brass bezel
+  circ(ctx, cx, cy, r, 'rgba(13,23,31,0.90)', boosted ? '#FFE47A' : ready ? '#D9AD5B' : '#6B5535', boosted ? 2.6 : 2);
+  // Crisp emblem inside dial
+  if (kind === 'atk') {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.7); ctx.lineCap = 'round';
+    line(ctx, -9, 0, 5, 0, ready ? '#C9A472' : '#6E6454', 2.4);
+    poly(ctx, [[11, 0], [3, -3.8], [5, 0], [3, 3.8]], ready ? '#E8F4FA' : '#7D8B94', '#1E2A33', 1);
+    ctx.restore();
+  } else {
+    // Winged wind-dash double chevron icon
+    ctx.strokeStyle = boosted ? '#FFF2A6' : ready ? '#8CF5EA' : '#5E7478';
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const ox of [-4, 3]) {
+      ctx.beginPath(); ctx.moveTo(cx + ox - 4, cy - 6); ctx.lineTo(cx + ox + 3, cy); ctx.lineTo(cx + ox - 4, cy + 6); ctx.stroke();
+    }
+  }
+  // Clockwise radial pie wipe while on cooldown
+  if (!ready) {
+    ctx.fillStyle = 'rgba(6,11,16,0.68)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r - 1.5, -Math.PI * 0.5, -Math.PI * 0.5 + frac * Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    // Sweep progress edge arc
+    ctx.strokeStyle = kind === 'dash' ? '#7FE0D4' : '#F2B857';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 1, -Math.PI * 0.5, -Math.PI * 0.5 + frac * Math.PI * 2);
+    ctx.stroke();
+    // Numeric remaining seconds
+    ctx.font = `11px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(6,10,14,0.95)';
+    const num = (Math.ceil(cd * 10 - 1e-9) / 10).toFixed(1).replace(/^0\./, '.');
+    ctx.strokeText(num, cx, cy + 1); ctx.fillStyle = '#FFF5DC'; ctx.fillText(num, cx, cy + 1);
+  }
+  // Tiny key pill beneath dial
+  ctx.font = `9.5px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+  ctx.strokeText(tag, cx, cy + r + 3); ctx.fillStyle = ready ? '#E8DCC2' : '#8A9AA3'; ctx.fillText(tag, cx, cy + r + 3);
+  ctx.restore();
+}
+
 export function drawHud(ctx, state, viewW, viewH, ui = {}) {
   const layout = getHudLayout(viewW, viewH, state);
   const p = state.player;
@@ -419,6 +466,11 @@ export function drawHud(ctx, state, viewW, viewH, ui = {}) {
     const mw = p.maxWarmth || 100; const cold = p.warmth < mw * 0.35;
     drawVitalBar(ctx, layout.vitals.x + 12, layout.vitals.y + 73, layout.vitals.w - 24, 'WARMTH', p.warmth, mw, cold ? '#68C2E8' : '#F0B85A', cold ? '#2F7BA3' : '#C97B2A', 'warmth');
   }
+  // Circular radial Attack & Dash cooldown icons beside Vitals panel
+  const cdY = layout.vitals.y + 30;
+  const cdX = layout.vitals.x + layout.vitals.w + 30;
+  drawCooldownRing(ctx, cdX, cdY, 20, p.attackCooldown, COMBAT.cooldown, 'ATK', 'atk');
+  drawCooldownRing(ctx, cdX + 50, cdY, 20, p.dashCooldown, DASH.cooldown, 'DASH', 'dash', p.dashTimer > 0 || p.pierceWindow > 0);
   drawClockPanel(ctx, state, layout.clock);
   drawBossBar(ctx, state, viewW, layout.clock);
   drawCampPanel(ctx, state, layout.camp);

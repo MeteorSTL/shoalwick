@@ -1,6 +1,6 @@
 // Turns one frame of raw input into simulation actions and HUD toggles while a run is in play.
 // Keys: WASD move · LMB act/build · RMB act (on a hotbar slot: drop) · 1-7 or wheel select · C craft · E eat ·
-// F stoke · T torch · Q lure · X drop the selected stack.
+// F stoke · T torch · Q lure · X drop the selected stack · Space dash · RMB with a spear selected: throw it.
 
 import { BUILDINGS, ITEMS, SURVIVOR } from './config.js';
 import { canPlaceBuilding } from './systems/building.js';
@@ -11,6 +11,8 @@ import { hitChestPanel } from './ui/chestPanel.js';
 
 /** Foods tried by E when the selected slot is not food: the most filling first. */
 const FOOD_ORDER = ['cookedMeat', 'cookedFish', 'driedFish', 'berries', 'egg', 'meat', 'fish'];
+/** Items a right-click throws instead of using. */
+const THROWN = new Set(['spear', 'glassSpear']);
 /** Seconds between repeated gathers or strikes while the left button is held. */
 const HOLD_REPEAT = 0.3;
 
@@ -58,6 +60,8 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
       actions.push({ type: 'bait', x: at.x, y: at.y });
     } else if (code === 'KeyX' && inventory.slots[inventory.selected]) {
       actions.push({ type: 'drop', slot: inventory.selected });
+    } else if (code === 'Space') {
+      actions.push({ type: 'dash' });
     }
   }
 
@@ -86,11 +90,14 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
     else if (hit) continue;
     else {
       const at = worldAt(click);
+      const held = inventory.slots[inventory.selected]?.item;
       if (kit && click.button === 0) {
         const site = buildPreview(state, kit, at);
         actions.push({ type: 'build', item: kit, x: site.x, y: site.y });
-      }
-      else actions.push(actionAt(state, at));
+      } else if (click.button === 2 && THROWN.has(held)) {
+        // Right-click hurls the selected spear toward the cursor; walk over it to pick it back up.
+        actions.push({ type: 'throw', x: at.x, y: at.y });
+      } else actions.push(actionAt(state, at));
       controls.holdTimer = HOLD_REPEAT;
     }
   }

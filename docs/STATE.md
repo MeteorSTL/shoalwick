@@ -23,6 +23,7 @@ Positions and distances use world pixels. The tile grid starts at (0, 0). The in
 | `creatures` | `{ id, kind, x, y, vx, vy, angle, radius, health, maxHealth, aiState, attackCooldown, fleeing, tellTimer, hitTimer }` entries. Kind is `mistling` or `lurker`. AI state is `chase`, `flee`, `attack`, `siege`, `lured` or `feed`. A positive tell timer means the Lurker is winding up, facing its target at `angle` radians. |
 | `baits` | `{ id, x, y, trapId, expiresAt, feeding }` entries. Expiry shortens after the first creature feeds. |
 | `lights` | `{ id, kind, x, y, radius }` entries for lit builds and the lit torch. Recomputed each tick. |
+| `projectiles` | Thrown Spear and Glass Spear in flight, see Wave E. |
 | `events` | One tick's events. Copy or consume them after every step for audio, particles and HUD feedback. |
 
 All timers and fuel values are seconds. The effect durations are in `VISUAL_TIMING` and the Lurker wind-up duration is `CREATURES.lurker.slamWindup` in `config.js`.
@@ -56,6 +57,8 @@ All timers and fuel values are seconds. The effect durations are in `VISUAL_TIMI
 | `torch` | Lights one torch from the bag |
 | `bait` | `x, y`. Places one crafted `lure` from the bag near the keeper. Snaps to a snare or stake bed when aimed at its footprint. The browser sends this action on Q. |
 | `drop` | Optional `slot`, zero-based and defaults to the selected slot. Places that entire stack on the ground, preserving fish expiry. |
+| `dash` | No payload. Dashes along current movement input, or the keeper's facing if stationary. |
+| `throw` | `x, y`. Throws one selected Spear or Glass Spear toward the cursor. |
 
 All targeted actions use world coordinates. Use `RECIPES`, `ITEMS` and `BUILDINGS` from `config.js` to populate menus and HUD. `canCraft(inventory,recipe)` in `systems/crafting.js` checks materials and the resulting bag capacity. `canPlaceBuilding(state,item,x,y)` in `systems/building.js` returns a boolean for the placement preview. Crafting a build gives a kit and uses one inventory slot if a compatible stack is unavailable. The bag starts empty. Two nearby driftwood nodes and a stone node are within reach of spawn, and provide enough material for a campfire and one refuel.
 
@@ -70,8 +73,8 @@ Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. 
 | `phase`, `weather` | `{phase, day}`, `{kind, intensity}` |
 | `gather` | `{id, kind, item, count, x, y}`. Drive both gathering effects and pickup feedback from this event. |
 | `craft`, `build`, `fuel`, `cook`, `eat`, `torch` | `{item}`, `{kind, x, y}`, `{x, y}`, `{item, x, y}`, `{item}`, and no payload, respectively. `fuel` is the stoke event. |
-| `hit` | `{id, kind, x, y, damage}`. Damage is the creature HP actually lost. |
-| `kill` | `{id, kind, x, y, source}`. Emitted once for a lethal player strike or stake bed hit. |
+| `hit` | `{id, kind, x, y, damage, source, pierce}`. Damage is the creature HP actually lost. Source is `strike` or `throw`. |
+| `kill` | `{id, kind, x, y, source}`. Emitted once for a lethal player strike, thrown spear or stake bed hit. |
 | `bait`, `baitFeed`, `spoil` | `{id, x, y, trapId}`, `{id, x, y, sourceId}`, `{item, count}`. `baitFeed` marks the first animal or Mistling to feed. |
 | `slam` | `{id, kind, x, y, amount, sourceId, sourceKind}`. The first ID refers to the struck building and the source ID to the creature. |
 | `hiss`, `break` | `{id, kind, x, y}` for a Mistling in light, `{kind, x, y}` for a destroyed structure. |
@@ -120,5 +123,14 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 | Storage | A hut starts with eight `storage.slots`. A chest has `hutId` and adds four slots to its owner. Both entrances emit `chestOpen {id,x,y}` with the hut ID, while `x,y` are the entrance clicked. `reachableChest(state,id)` resolves to the hut when the keeper is within reach of the hut or any attached chest. `transfer` uses the hut ID. |
 | Placement | The nearest hut within `BUILDINGS.chest.attachmentReach` owns a chest. The minimum center distance is the sum of the hut and chest radii. `chestHutAt(state,x,y)` in `systems/storage.js` returns the eligible owner, and `canPlaceBuilding` adds the normal terrain, occupancy, kit and reach checks. Missing an eligible hut returns `needNearbyHut`. |
 | Destruction | Losing a chest spills its four slots near that chest and preserves other slots in order. Losing a hut also breaks its connected chests and spills the whole store. |
+
+## Wave E
+
+| Feature | Simulation contract |
+| --- | --- |
+| Cooldowns | `player.attackCooldown` and `player.dashCooldown` count down in seconds. Their full values are `COMBAT.cooldown` (1 s) and `DASH.cooldown` (3 s). Throwing shares the attack cooldown. |
+| Dash | `player.dashTimer` is seconds of forward movement left; `dashX/dashY` is the locked unit direction. `dash` emits `{x,y,angle}`. `DASH.duration` and `DASH.speed` define the movement burst. |
+| Pierce | Each dash grants one boosted spear strike during the dash or its brief follow-through (`player.pierceWindow`). `swing` and `hit` use `pierce: true` for that strike. `swing.kind` remains `spear` or `glassSpear`. A boosted hit emits `pierce {id,kind,item,x,y,angle,damage}` as well. |
+| Thrown spear | `state.projectiles[]` holds `{id,item,x,y,angle,remaining}` with `remaining` in world pixels. `throw {id,item,x,y,angle,reach}` is emitted at release. It hits at most one foe. Flight ends at a hit, solid wall, shoreline or the aimed distance (up to 160 px). `spearLand {id,item,x,y,angle,hitId}` reports the loose resource ID and optional struck foe. Grounded thrown spears use `loose:true`, `thrown:true` and `angle` on the resource. Both spears stack to three. |
 
 `RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.

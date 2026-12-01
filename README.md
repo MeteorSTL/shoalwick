@@ -28,7 +28,8 @@ sound is in `game/`, and the art is drawn and the sound synthesised in code.
 | --- | --- |
 | WASD / arrows | Move |
 | Left click (hold) | Gather, strike, or place the selected kit |
-| Right click | Gather or strike, even with a kit selected |
+| Right click on the world | Throw the selected spear. Pick it up where it lands |
+| Space | Dash. Strike with a spear during or just after the dash for a stronger hit |
 | 1–7 / wheel | Choose an item |
 | C | Craft and build drawer |
 | E | Eat or apply the selected Kelp Poultice |

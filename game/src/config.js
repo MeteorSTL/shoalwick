@@ -5,7 +5,7 @@ export const DEFAULT_SEED = 0x19f067a2;
 export const ISLAND = { width: 48, height: 36, tileSize: 32 };
 export const SURVIVOR = {
   radius: 10,
-  speed: 156,
+  speed: 120,
   reach: 82,
   targetRadius: 25,
   maxHealth: 100,
@@ -28,6 +28,7 @@ export const FOG = { outerRadius: 760, innerRadius: 140 };
 export const WAVE = { duskProgress: 0.64, fogBand: 55, minDistance: 135, preferredDistance: 390 };
 export const RECOVERY = { minHunger: 60, minWarmth: 55, rate: 0.6, shelterRate: 1.5 };
 export const VISUAL_TIMING = { gather: 0.20, swing: 0.22, hit: 0.18, cook: 1.2 };
+export const DASH = { duration: 0.15, speed: 420, cooldown: 3, pierceGrace: 0.22 };
 export const WARMTH = {
   max: 100,
   ambientRate: { day: 1.6, dusk: -0.45, night: -1.55, dawn: 0.65 },
@@ -51,8 +52,8 @@ export const ITEMS = {
   mistglass: { label: 'Mistglass', stack: 8 },
   campfireKit: { label: 'Campfire Kit', stack: 4, building: 'campfire' },
   torch: { label: 'Torch', stack: 4 },
-  spear: { label: 'Spear', stack: 1 },
-  glassSpear: { label: 'Glass Spear', stack: 1 },
+  spear: { label: 'Spear', stack: 3 },
+  glassSpear: { label: 'Glass Spear', stack: 3 },
   palisadeKit: { label: 'Palisade Kit', stack: 6, building: 'palisade' },
   lanternKit: { label: 'Lantern Kit', stack: 4, building: 'lantern' },
   dryingRackKit: { label: 'Drying Rack Kit', stack: 4, building: 'dryingRack' },
@@ -121,11 +122,13 @@ export const CREATURES = {
 export const COMBAT = {
   strikes: {
     unarmed: { reach: 45, arc: Math.PI * 0.29, damage: 12 },
-    spear: { reach: 120, arc: Math.PI * 0.19, damage: 30 },
-    glassSpear: { reach: 145, arc: Math.PI * 0.19, damage: 46 },
+    spear: { reach: 120, arc: Math.PI * 0.19, damage: 30, throwDamage: 34 },
+    glassSpear: { reach: 145, arc: Math.PI * 0.19, damage: 46, throwDamage: 50 },
   },
-  cooldown: 0.38,
+  cooldown: 1,
   knockback: 18,
+  pierce: { damageScale: 1.55, knockback: 46 },
+  throw: { reach: 160, speed: 640, radius: 2 },
 };
 
 export const WEATHER = {

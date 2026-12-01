@@ -113,6 +113,19 @@ for (const [dx, dy] of [[0, -70], [70, 0], [0, 70], [-70, 0], [50, 50], [-50, -5
 }
 check('clicking open ground swings toward the cursor', swung);
 
+// Space dashes; with a spear selected, a right-click on open ground throws it.
+for (let wait = 0; wait < 70; wait += 1) frame();
+const dashed = frame({ pressed: ['Space'], move: { moveX: 1, moveY: 0 } }).some((event) => event.type === 'dash');
+check('Space starts a dash', dashed);
+for (let wait = 0; wait < 70; wait += 1) frame();
+addItem(state.inventory, 'spear', 1);
+const spearSlot = state.inventory.slots.findIndex((entry) => entry?.item === 'spear');
+frame({ pressed: [`Digit${spearSlot + 1}`] });
+const spears = countItem(state.inventory, 'spear');
+snapCamera(camera, state, VIEW.width, VIEW.height);
+const thrown = clickWorld(state.player.x + 90, state.player.y, 2).some((event) => event.type === 'throw');
+check('right-click with a spear selected throws it', thrown && countItem(state.inventory, 'spear') === spears - 1);
+
 // X empties the bag one stack at a time onto the ground (nothing is destroyed).
 let dropped = 0;
 for (let slot = 0; slot < state.inventory.slots.length; slot += 1) {
