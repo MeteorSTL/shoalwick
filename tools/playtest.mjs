@@ -199,5 +199,23 @@ if (hut && chest) {
   }
 }
 
+// A stationary keeper between a startled animal and its home used to cause frame-by-frame reversals.
+for (const kind of ['shorefowl', 'boar']) {
+  const retreat = createState(42);
+  const { x, y } = retreat.player;
+  const animal = retreat.animals.find((entry) => entry.kind === kind);
+  Object.assign(animal, { x: x + 92, y, homeX: x - 48, homeY: y, angle: 0, turnAt: 99 });
+  retreat.animals = [animal];
+  let facingAway = true;
+  const reversals = [];
+  for (let tick = 0; tick < 300; tick += 1) {
+    stepSimulation(retreat);
+    const nextFacingAway = Math.cos(animal.angle) > 0;
+    if (facingAway !== nextFacingAway) reversals.push(retreat.time.elapsed);
+    facingAway = nextFacingAway;
+  }
+  check(`${kind} flees without oscillating before returning home`, reversals.length === 1 && reversals[0] >= 4);
+}
+
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

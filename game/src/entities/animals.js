@@ -8,6 +8,8 @@ import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
 
+const FLEE = { startDistance: 93, releaseDistance: 140, duration: 1.5, returnDelay: 4 };
+
 export function replenishWildlife(state) {
   const { world, animals } = state;
   for (const [kind, spec] of Object.entries(WILDLIFE)) {
@@ -32,7 +34,7 @@ export function replenishWildlife(state) {
       animals.push({
         id: state.nextId++, kind, ...point, homeX: point.x, homeY: point.y, angle,
         radius: spec.radius, health: spec.health, maxHealth: spec.health, hitTimer: 0,
-        snaredFor: 0, aiState: 'wander', turnAt: state.time.elapsed + 2,
+        snaredFor: 0, aiState: 'wander', turnAt: state.time.elapsed + 2, fleeUntil: 0, returnHomeAt: 0,
         tellTimer: 0, chargeFor: 0, chargeCooldown: 0,
       });
       missing -= 1;
@@ -43,6 +45,10 @@ export function replenishWildlife(state) {
 export function updateAnimals(state) {
   for (const animal of state.animals) {
     if (state.status !== 'playing') return;
+    const awayX = animal.x - state.player.x;
+    const awayY = animal.y - state.player.y;
+    const keeperDistance = Math.hypot(awayX, awayY);
+    const fleeing = rememberDanger(state, animal, keeperDistance);
     animal.hitTimer = Math.max(0, animal.hitTimer - STEP);
     animal.chargeCooldown = Math.max(0, animal.chargeCooldown - STEP);
     if (updateSnared(state, animal)) {
@@ -73,19 +79,16 @@ export function updateAnimals(state) {
       }
       continue;
     }
-    const awayX = animal.x - state.player.x;
-    const awayY = animal.y - state.player.y;
-    const keeperDistance = Math.hypot(awayX, awayY);
-    if (state.time.phase === 'night' && animal.hitTimer === 0 && animal.tellTimer <= 0 && animal.chargeFor <= 0) {
+    if (state.time.phase === 'night' && !fleeing && animal.tellTimer <= 0 && animal.chargeFor <= 0) {
       animal.aiState = 'sleep';
       continue;
     }
     if (spec.charge && updateBoarCharge(state, animal, spec.charge, keeperDistance)) continue;
-    const fleeing = keeperDistance < 93;
     animal.aiState = fleeing ? 'flee' : 'wander';
     if (fleeing) {
       animal.angle = Math.atan2(awayY, awayX);
-    } else if (Math.hypot(animal.homeX - animal.x, animal.homeY - animal.y) > 106) {
+    } else if (state.time.elapsed >= (animal.returnHomeAt ?? 0) &&
+               Math.hypot(animal.homeX - animal.x, animal.homeY - animal.y) > 106) {
       animal.angle = Math.atan2(animal.homeY - animal.y, animal.homeX - animal.x);
     } else if (state.time.elapsed >= animal.turnAt) {
       const random = createRng(state.seed, `wander:${animal.id}:${state.time.tick}`);
@@ -94,6 +97,17 @@ export function updateAnimals(state) {
     }
     moveAnimal(state, animal, fleeing ? spec.flee : spec.pace);
   }
+}
+
+function rememberDanger(state, animal, keeperDistance) {
+  const { elapsed, phase } = state.time;
+  if (animal.hitTimer > 0 || (phase !== 'night' && keeperDistance < FLEE.startDistance)) {
+    animal.fleeUntil = elapsed + FLEE.duration;
+    animal.returnHomeAt = elapsed + FLEE.returnDelay;
+  } else if (keeperDistance >= FLEE.releaseDistance) {
+    animal.fleeUntil = 0;
+  }
+  return elapsed < (animal.fleeUntil ?? 0);
 }
 
 function moveAnimal(state, animal, speed) {
