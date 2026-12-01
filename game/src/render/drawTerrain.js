@@ -147,7 +147,35 @@ export function createTerrainCache(world, seed = 1) {
     }
   }
 
-  return { canvas, shorelineTiles, seed };
+  // Pre-bake smooth seamless winter snow layer (opaque land mask so zero overlapping circle seams!)
+  const snowCanvas = document.createElement('canvas');
+  snowCanvas.width = w;
+  snowCanvas.height = h;
+  const sctx = snowCanvas.getContext('2d');
+  sctx.fillStyle = '#E4F0F7';
+  for (const [col, row, cx, cy] of turf) {
+    const jx = (hash2d(col, row, seed + 7) - 0.5) * 3;
+    const jy = (hash2d(col, row, seed + 8) - 0.5) * 3;
+    sctx.beginPath();
+    sctx.arc(cx + jx, cy + jy, ts * 0.72, 0, Math.PI * 2);
+    sctx.fill();
+  }
+  sctx.globalCompositeOperation = 'source-atop';
+  for (let row = 1; row < world.height - 1; row += 2) {
+    for (let col = 1; col < world.width - 1; col += 2) {
+      if (tileKind(world, col, row) !== 'grass') continue;
+      const r1 = hash2d(col, row, seed + 61);
+      if (r1 < 0.35) continue;
+      const cx = (col + 0.5) * ts + (r1 - 0.5) * 20;
+      const cy = (row + 0.5) * ts + (hash2d(col, row, seed + 62) - 0.5) * 20;
+      const rad = 42 + hash2d(col, row, seed + 63) * 44;
+      const c = hash2d(col, row, seed + 64) > 0.48 ? '255, 255, 255' : '176, 202, 224';
+      glow(sctx, cx, cy, rad, `rgba(${c}, 0.36)`, `rgba(${c}, 0)`);
+    }
+  }
+  sctx.globalCompositeOperation = 'source-over';
+
+  return { canvas, snowCanvas, shorelineTiles, seed };
 }
 
 export function drawWorld(ctx, state, terrainCache) {
@@ -156,35 +184,16 @@ export function drawWorld(ctx, state, terrainCache) {
   const snowCover = Number.isFinite(state.weather?.snowCover)
     ? state.weather.snowCover
     : (state.weather?.kind === 'snow' ? (state.weather.intensity || 0.8) : 0);
-  if (snowCover > 0.02) {
-    const ts = state.world.tileSize;
+  if (snowCover > 0.02 && terrainCache.snowCanvas) {
     ctx.save();
-    // Crisp winter snow blanket over land tiles only (leaves deep ocean dark!)
-    ctx.fillStyle = `rgba(228, 242, 252, ${0.52 * snowCover})`;
-    for (let row = 0; row < state.world.height; row += 1) {
-      for (let col = 0; col < state.world.width; col += 1) {
-        if (tileKind(state.world, col, row) === 'water') continue;
-        ctx.beginPath();
-        ctx.arc((col + 0.5) * ts, (row + 0.5) * ts, ts * 0.72, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    // Brighter wind-swept snowdrifts on inland turf
-    ctx.fillStyle = `rgba(248, 253, 255, ${0.42 * snowCover})`;
-    const w = state.world.width * ts;
-    const h = state.world.height * ts;
-    for (let i = 0; i < 32; i += 1) {
-      const sx = ((i * 257 + 193) % Math.max(1, w - 260)) + 130;
-      const sy = ((i * 199 + 149) % Math.max(1, h - 240)) + 120;
-      if (tileKind(state.world, Math.floor(sx / ts), Math.floor(sy / ts)) !== 'grass') continue;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, 30 + (i % 4) * 12, 13 + (i % 3) * 5, (i % 5) * 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Warm thawed ground rings around lit fires & lanterns
+    ctx.globalAlpha = Math.min(0.76, snowCover * 0.72);
+    ctx.drawImage(terrainCache.snowCanvas, 0, 0);
+    ctx.globalAlpha = 1;
+    // Soft warm thawed ground clearings around lit fires & lanterns
     for (const light of state.lights || []) {
       if (light.kind !== 'campfire' && light.kind !== 'lantern') continue;
-      glow(ctx, light.x, light.y, light.radius * 0.68, `rgba(92, 108, 72, ${0.42 * snowCover})`, 'rgba(92, 108, 72, 0)');
+      glow(ctx, light.x, light.y, light.radius * 0.72,
+        `rgba(86, 104, 72, ${0.58 * snowCover})`, `rgba(86, 104, 72, ${0.22 * snowCover})`, 'rgba(86, 104, 72, 0)');
     }
     ctx.restore();
   }

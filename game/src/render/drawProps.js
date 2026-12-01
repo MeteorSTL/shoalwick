@@ -300,15 +300,36 @@ function drawChest(ctx, b) {
 
 function drawPen(ctx, b, elapsed) {
   const r = b.radius || 34;
+  const ry = Math.round(r * 0.74);
   ctx.save();
   ctx.translate(b.x, b.y);
-  rrect(ctx, -r, -r * 0.72, r * 2, r * 1.44, 6, 'rgba(92,72,46,0.22)', '#8C6642', 2.4);
-  for (const [px, py] of [[-r, -r * 0.72], [r, -r * 0.72], [-r, r * 0.72], [r, r * 0.72], [0, -r * 0.72], [0, r * 0.72]]) {
-    circ(ctx, px, py, 3.2, '#5C3D22', '#26170A', 1);
+
+  // Packed dirt yard & warm golden hay bedding (reads instantly as a livestock corral!)
+  rrect(ctx, -r - 2, -ry - 2, r * 2 + 4, ry * 2 + 4, 8, 'rgba(14,18,16,0.32)');
+  rrect(ctx, -r + 2, -ry + 2, r * 2 - 4, ry * 2 - 4, 6, '#6E583D');
+  ell(ctx, -6, 3, r * 0.62, ry * 0.52, -0.1, 'rgba(186,158,92,0.52)');
+  // Scattered straw wisps & small wooden feed trough
+  ctx.lineCap = 'round';
+  for (const [x1, y1, x2, y2] of [[-18, -7, -9, -4], [8, -10, 17, -7], [-14, 9, -4, 12], [6, 7, 15, 4]]) {
+    line(ctx, x1, y1, x2, y2, '#D9C07C', 1.7);
+  }
+  rrect(ctx, -r + 7, -ry + 6, 15, 7, 2, '#573B22', '#26170A', 1.2);
+  ctx.fillStyle = '#D9BD73';
+  ctx.fillRect(-r + 9, -ry + 8, 11, 3);
+
+  // Chunky double-rail weathered timber fence (dark shadow rail + sunlit top rail)
+  rrect(ctx, -r, -ry + 3, r * 2, ry * 2 - 2, 6, null, '#3D2714', 4.6);
+  rrect(ctx, -r, -ry, r * 2, ry * 2, 6, null, '#9A7248', 3.4);
+  // Wide timber posts around perimeter with pale cut-wood tops
+  const posts = [[-r, -ry], [0, -ry], [r, -ry], [-r, 0], [r, 0], [-r, ry], [-10, ry], [10, ry], [r, ry]];
+  for (const [px, py] of posts) {
+    rrect(ctx, px - 3.6, py - 5, 7.2, 9.5, 2, '#694628', '#26170A', 1.4);
+    circ(ctx, px, py - 4, 2.3, '#CFAF82');
   }
   ctx.restore();
+
   drawPenOccupants(ctx, b, elapsed);
-  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - r * 0.85, 36, b.health / b.maxHealth, '#E66B4C');
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - ry - 10, 38, b.health / b.maxHealth, '#E66B4C');
 }
 
 function drawOneBuilding(ctx, b, state, elapsed) {

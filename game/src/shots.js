@@ -137,6 +137,7 @@ function coverScene(seed, view) {
   const d = settle(createDirector(seed, view));
   waitUntil(d, at(3, 'dusk', 0.45));
   const home = { x: d.state.player.x, y: d.state.player.y };
+  craftAndPlace(d, 'hut', -24, -74);
   craftAndPlace(d, 'lantern', -70, -18);
   craftAndPlace(d, 'dryingRack', -30, 58);
   walkTo(d, home.x + 64, home.y, 120);
