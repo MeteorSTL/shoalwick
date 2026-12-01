@@ -2,7 +2,7 @@ import { BUILDINGS, ITEMS, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../con
 import { countItem, createInventory, exchangeItems, removeItem, selectedItem } from './inventory.js';
 import { isWalkable } from '../world/terrain.js';
 import { gatherPenProduct } from './pen.js';
-import { attachChest, chestHutAt, spillStorage, storageOwner } from './storage.js';
+import { attachChest, chestHutAt, nearbyStorageHut, spillStorage, storageOwner } from './storage.js';
 
 export function canPlaceBuilding(state, item, x, y) {
   return placementFailure(state, item, x, y) === null;
@@ -37,7 +37,10 @@ export function placeBuilding(state, item, x, y) {
   const building = { id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 };
   if (kind === 'snare') building.armed = true;
   if (kind === 'stakeBed') building.readyAt = state.time.elapsed;
-  if (kind === 'hut') building.storage = createInventory(BUILDINGS.hut.slots, state.time.elapsed);
+  if (kind === 'hut') {
+    building.storage = createInventory(BUILDINGS.hut.slots, state.time.elapsed);
+    building.autoFuel = false;
+  }
   if (kind === 'chest') attachChest(chestHutAt(state, x, y), building);
   if (kind === 'pen') {
     building.animals = [];
@@ -78,9 +81,7 @@ export function useBuilding(state, building) {
   }
   if (item !== 'wood') return 'selectFuel';
   if (building.fuel >= building.maxFuel) return 'fireFull';
-  removeItem(inventory, 'wood');
-  building.fuel = Math.min(building.maxFuel, building.fuel + config.woodFuel);
-  state.events.push({ type: 'fuel', x, y });
+  stokeBuilding(state, building, inventory);
   return null;
 }
 
@@ -93,10 +94,23 @@ function prepareFood(state, building, ingredient, item) {
   return null;
 }
 
+function stokeBuilding(state, building, inventory, hutId) {
+  if (!removeItem(inventory, 'wood')) return;
+  const { kind, x, y } = building;
+  building.fuel = Math.min(building.maxFuel, building.fuel + BUILDINGS[kind].woodFuel);
+  const event = { type: 'fuel', x, y };
+  if (hutId !== undefined) Object.assign(event, { automatic: true, hutId });
+  state.events.push(event);
+}
+
 export function burnFuel(state) {
   const burnRate = state.weather.kind === 'rain' ? WEATHER.rainBurnRate : 1;
   for (const building of state.buildings) {
     building.fuel = Math.max(0, building.fuel - STEP * burnRate);
+    if (BUILDINGS[building.kind].light && building.fuel <= 8) {
+      const hut = nearbyStorageHut(state, building, (entry) => entry.autoFuel && countItem(entry.storage, 'wood') > 0);
+      if (hut) stokeBuilding(state, building, hut.storage, hut.id);
+    }
     if (building.hitTimer > 0) building.hitTimer = Math.max(0, building.hitTimer - STEP);
     if (building.cookingTimer > 0) building.cookingTimer = Math.max(0, building.cookingTimer - STEP);
   }

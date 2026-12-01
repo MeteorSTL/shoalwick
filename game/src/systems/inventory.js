@@ -114,12 +114,24 @@ export function updateSpoilage(state) {
   }
 }
 
-export function exchangeItems(inventory, cost, result, commit = true) {
-  const contents = { ...inventory, slots: inventory.slots.map((slot) => slot && { ...slot }) };
+export function exchangeItems(inventory, cost, result, commit = true, storage) {
+  const contents = copyInventory(inventory);
+  let reserve;
   for (const [item, count] of Object.entries(cost)) {
-    if (!removeItem(contents, item, count)) return 'missingMaterials';
+    const personal = Math.min(count, countItem(contents, item));
+    if (personal) removeItem(contents, item, personal);
+    if (personal === count) continue;
+    reserve ??= storage && copyInventory(storage);
+    if (!reserve || !removeItem(reserve, item, count - personal)) return 'missingMaterials';
   }
   if (!addItem(contents, result)) return 'inventoryFull';
-  if (commit) inventory.slots.splice(0, inventory.slots.length, ...contents.slots);
+  if (commit) {
+    inventory.slots.splice(0, inventory.slots.length, ...contents.slots);
+    if (reserve) storage.slots.splice(0, storage.slots.length, ...reserve.slots);
+  }
   return null;
+}
+
+function copyInventory(inventory) {
+  return { ...inventory, slots: inventory.slots.map((slot) => slot && { ...slot }) };
 }

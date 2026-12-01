@@ -14,7 +14,7 @@ import { burnFuel, placeBuilding, updateLights, useBuilding } from './systems/bu
 import { eat, lightTorch, updateSurvival } from './systems/survival.js';
 import { placeBait, expireBait } from './systems/bait.js';
 import { captureAnimal, updatePens } from './systems/pen.js';
-import { transferChest } from './systems/storage.js';
+import { toggleAutoFuel, transferChest } from './systems/storage.js';
 import { triggerStakeBeds } from './systems/stakeBed.js';
 import { throwSpear, updateProjectiles } from './systems/projectiles.js';
 
@@ -81,6 +81,7 @@ function applyAction(state, action) {
     case 'capture': return captureAnimal(state, action.targetId, action.penId);
     case 'drop': return dropInventoryStack(state, action.slot);
     case 'transfer': return transferChest(state, action);
+    case 'toggleAutoFuel': return toggleAutoFuel(state, action.id);
     case 'craft': return craft(state, action.recipe);
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);
     case 'eat': return eat(state);

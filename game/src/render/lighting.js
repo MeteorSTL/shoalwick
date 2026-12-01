@@ -17,9 +17,10 @@ function ambientFor(time) {
   return { r: 36, g: 32, b: 56, alpha: 0.74 * (1 - p), wash: 0.12 * p };
 }
 
-export function drawLightingAndFog(ctx, state, cam, layer, vw, vh) {
+export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
   const amb = ambientFor(state.time);
   const t = state.time.elapsed;
+  const dissolves = fx?.dissolves || [];
   if (amb.wash > 0.005) {
     const g = ctx.createLinearGradient(0, 0, 0, vh);
     const c = state.time.phase === 'dusk' ? '224,108,56' : state.time.phase === 'dawn' ? '236,170,124' : '255,246,214';
@@ -34,13 +35,28 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh) {
     lctx.fillStyle = `rgba(${amb.r},${amb.g},${amb.b},${amb.alpha})`; lctx.fillRect(0, 0, lw, lh);
     lctx.globalCompositeOperation = 'destination-out';
     const ps = worldToScreen(cam, state.player.x, state.player.y, vw, vh);
-    glow(lctx, ps.x * sx, ps.y * sy, 44 * cam.zoom * sx, 'rgba(0,0,0,0.72)', 'rgba(0,0,0,0)');
+    glow(lctx, ps.x * sx, ps.y * sy, 48 * cam.zoom * sx, 'rgba(0,0,0,0.78)', 'rgba(0,0,0,0)');
     for (const l of state.lights) {
       const pos = worldToScreen(cam, l.x, l.y, vw, vh);
       const fl = l.kind === 'lantern' ? 1 + Math.sin(t * 3.5 + (l.id || 1)) * 0.015 : 1 + Math.sin(t * 11 + (l.id || 1)) * 0.035 + Math.cos(t * 17) * 0.02;
       glow(lctx, pos.x * sx, pos.y * sy, l.radius * 1.18 * cam.zoom * sx * fl, 'rgba(0,0,0,1)', 'rgba(0,0,0,0.88)', 'rgba(0,0,0,0)');
     }
+    // Dying Wickeater furnace blasts open the night darkness across a huge 240px radius!
+    for (const d of dissolves) {
+      const fade = Math.max(0, 1 - d.age / d.life);
+      const pos = worldToScreen(cam, d.x, d.y, vw, vh);
+      glow(lctx, pos.x * sx, pos.y * sy, (210 + d.age * 45) * cam.zoom * sx, `rgba(0,0,0,${Math.min(1, fade * 1.3)})`, `rgba(0,0,0,${fade * 0.85})`, 'rgba(0,0,0,0)');
+    }
     ctx.drawImage(layer.canvas, 0, 0, vw, vh);
+  }
+  if (dissolves.length) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const d of dissolves) {
+      const fade = Math.max(0, 1 - d.age / d.life);
+      const pos = worldToScreen(cam, d.x, d.y, vw, vh);
+      glow(ctx, pos.x, pos.y, (190 + d.age * 55) * cam.zoom, `rgba(255,196,86,${0.26 * fade})`, `rgba(240,126,34,${0.16 * fade})`, 'rgba(180,60,16,0)');
+    }
+    ctx.restore();
   }
   if (state.lights.length) {
     const d = state.time.phase === 'day'; const u = state.time.phase === 'dusk';

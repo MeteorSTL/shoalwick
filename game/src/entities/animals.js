@@ -3,6 +3,7 @@ import { createRng } from '../rng.js';
 import { isWalkable, tileAt, tileCenter } from '../world/terrain.js';
 import { overlaps } from '../systems/building.js';
 import { feedOnBait, findBait } from '../systems/bait.js';
+import { updateKnockback } from '../systems/combat.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
@@ -48,6 +49,13 @@ export function updateAnimals(state) {
       animal.aiState = 'snared';
       animal.tellTimer = 0;
       animal.chargeFor = 0;
+      animal.knockbackTimer = 0;
+      continue;
+    }
+    if (updateKnockback(state, animal)) {
+      animal.aiState = 'knockback';
+      animal.tellTimer = 0;
+      animal.chargeFor = 0;
       continue;
     }
     const spec = WILDLIFE[animal.kind];
@@ -68,6 +76,10 @@ export function updateAnimals(state) {
     const awayX = animal.x - state.player.x;
     const awayY = animal.y - state.player.y;
     const keeperDistance = Math.hypot(awayX, awayY);
+    if (state.time.phase === 'night' && animal.hitTimer === 0 && animal.tellTimer <= 0 && animal.chargeFor <= 0) {
+      animal.aiState = 'sleep';
+      continue;
+    }
     if (spec.charge && updateBoarCharge(state, animal, spec.charge, keeperDistance)) continue;
     const fleeing = keeperDistance < 93;
     animal.aiState = fleeing ? 'flee' : 'wander';

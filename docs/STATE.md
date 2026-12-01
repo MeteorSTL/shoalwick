@@ -59,6 +59,7 @@ All timers and fuel values are seconds. The effect durations are in `VISUAL_TIMI
 | `drop` | Optional `slot`, zero-based and defaults to the selected slot. Places that entire stack on the ground, preserving fish expiry. |
 | `dash` | No payload. Dashes along current movement input, or the keeper's facing if stationary. |
 | `throw` | `x, y`. Throws one selected Spear or Glass Spear toward the cursor. |
+| `toggleAutoFuel` | `id` is the shared-storage hut ID. Toggles automatic use of stored driftwood by nearby light sources while the store is in reach. |
 
 All targeted actions use world coordinates. Use `RECIPES`, `ITEMS` and `BUILDINGS` from `config.js` to populate menus and HUD. `canCraft(inventory,recipe)` in `systems/crafting.js` checks materials and the resulting bag capacity. `canPlaceBuilding(state,item,x,y)` in `systems/building.js` returns a boolean for the placement preview. Crafting a build gives a kit and uses one inventory slot if a compatible stack is unavailable. The bag starts empty. Two nearby driftwood nodes and a stone node are within reach of spawn, and provide enough material for a campfire and one refuel.
 
@@ -132,5 +133,15 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 | Dash | `player.dashTimer` is seconds of forward movement left; `dashX/dashY` is the locked unit direction. `dash` emits `{x,y,angle}`. `DASH.duration` and `DASH.speed` define the movement burst. |
 | Pierce | Each dash grants one boosted spear strike during the dash or its brief follow-through (`player.pierceWindow`). `swing` and `hit` use `pierce: true` for that strike. `swing.kind` remains `spear` or `glassSpear`. A boosted hit emits `pierce {id,kind,item,x,y,angle,damage}` as well. |
 | Thrown spear | `state.projectiles[]` holds `{id,item,x,y,angle,remaining}` with `remaining` in world pixels. `throw {id,item,x,y,angle,reach}` is emitted at release. It hits at most one foe. Flight ends at a hit, solid wall, shoreline or the aimed distance (up to 160 px). `spearLand {id,item,x,y,angle,hitId}` reports the loose resource ID and optional struck foe. Grounded thrown spears use `loose:true`, `thrown:true` and `angle` on the resource. Both spears stack to three. |
+
+## Wave F
+
+| Feature | Simulation contract |
+| --- | --- |
+| Spear strikes | A click within 22.5° of the keeper's facing before the strike uses the triangular `thrust`. Other spear attacks use a shorter curved `slash`; empty hands use `punch`. `player.swingStyle` and `swing.style` identify the motion. A `swing` also includes `reach` and either `width` (triangle base half-width) or `arc` (half-angle), plus the existing `pierce` flag. A forward thrust can consume the dash-pierce window. |
+| Knockback | A surviving, unrestrained target eases out along the strike direction for 0.2 seconds. The first movement is the step after the hit. `knockbackTimer` is time remaining. The target yields its usual movement during knockback and collides with terrain and buildings. |
+| Night rest | Free wildlife uses `aiState:'sleep'` at full night until dawn. A nearby lure or recent hit wakes it. A hut's inner radius is `BUILDINGS.hut.shelterRadius`. Resting at night there restores health faster when there are no nearby foes and the usual warmth and hunger conditions hold. |
+| Shared supplies | `BUILDINGS.hut.storageRadius` is the radius for material use. `craftHut(state)` in `systems/crafting.js` finds the closest eligible hut. `canCraft(inventory,recipe,storage?)` can include those slots. Crafting preferentially consumes hotbar materials, then hut stock, and puts the result in the hotbar. Failed recipes preserve both stores. |
+| Auto-stoke | `hut.autoFuel` defaults to `false`. `{type:'toggleAutoFuel',id}` emits `autoFuel {id,enabled}`. Lights inside an enabled hut's storage radius use one stored wood when low. Standard `fuel` adds `automatic:true` and `hutId` for effect code. |
 
 `RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.

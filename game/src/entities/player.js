@@ -5,7 +5,7 @@ import { isWalkable } from '../world/terrain.js';
 export function createPlayer({ x, y }) {
   return {
     x, y, radius: SURVIVOR.radius, facingX: 0, facingY: 1, moving: false,
-    vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null, swingAngle: Math.PI / 2, shelterId: null,
+    vx: 0, vy: 0, walkPhase: 0, swingTimer: 0, swingKind: null, swingStyle: null, swingAngle: Math.PI / 2, shelterId: null,
     health: SURVIVOR.maxHealth, hunger: SURVIVOR.maxHunger, warmth: WARMTH.max, maxWarmth: WARMTH.max,
     hurtFor: 0, attackCooldown: 0, dashCooldown: 0, dashTimer: 0, dashX: 0, dashY: 0, pierceWindow: 0, torchFuel: 0,
   };
@@ -18,7 +18,7 @@ export function updatePlayer(state, moveX, moveY) {
   player.dashCooldown = countDown(player.dashCooldown);
   player.pierceWindow = countDown(player.pierceWindow);
   player.swingTimer = Math.max(0, player.swingTimer - STEP);
-  if (player.swingTimer === 0) player.swingKind = null;
+  if (player.swingTimer === 0) player.swingKind = player.swingStyle = null;
   player.moving = false;
   player.vx = 0;
   player.vy = 0;

@@ -4,32 +4,35 @@ import { WILDLIFE } from '../config.js';
 import { circ, ell, line, miniBar, poly } from './shapes.js';
 
 export function drawShorefowl(ctx, a, t, scale = 1) {
-  const flee = a.aiState === 'flee';
-  const hop = Math.abs(Math.sin(t * (flee ? 16 : 6) + (a.id || 1))) * (flee ? 3 : 1.2);
+  const sleep = a.aiState === 'sleep' || a.aiState === 'sleeping' || Boolean(a.sleeping);
+  const flee = !sleep && a.aiState === 'flee';
+  const hop = sleep ? 0 : Math.abs(Math.sin(t * (flee ? 16 : 6) + (a.id || 1))) * (flee ? 3 : 1.2);
   const flap = flee ? Math.sin(t * 26 + (a.id || 1)) * 5 : 0;
   const hitA = (a.hitTimer || 0) > 0.05 ? Math.min(0.45, a.hitTimer * 2.5) : 0;
   const flip = Math.cos(Number.isFinite(a.angle) ? a.angle : 0) < -0.1 ? -1 : 1;
   ctx.save(); ctx.translate(a.x, a.y); ctx.scale(scale, scale);
   ell(ctx, 0, 6, 9, 4.2, 0, 'rgba(10,18,22,0.34)');
-  ctx.translate(0, -hop); ctx.scale(flip, 1);
-  line(ctx, -2, 3, -3, 7, '#E07D30', 1.6); line(ctx, 2, 3, 3, 7, '#E07D30', 1.6);
+  ctx.translate(0, sleep ? 2 : -hop); ctx.scale(flip, 1);
+  if (!sleep) { line(ctx, -2, 3, -3, 7, '#E07D30', 1.6); line(ctx, 2, 3, 3, 7, '#E07D30', 1.6); }
   poly(ctx, [[-7, 0], [-13, -3], [-12, 2]], '#58707D', '#24333B', 1);
-  ell(ctx, 0, 0, 8.5, 6.2, 0, '#F5EFE0', '#5E5648', 1.3);
+  ell(ctx, 0, 0, 8.5, sleep ? 5.4 : 6.2, 0, '#F5EFE0', '#5E5648', 1.3);
   ell(ctx, -1, -1 - flap * 0.4, 5.5, 3.2 + Math.abs(flap) * 0.25, -0.25 - flap * 0.06, '#647C8A', '#26363F', 1.1);
-  circ(ctx, 6.5, -5, 4.4, '#FAF6EA', '#5E5648', 1.2);
-  poly(ctx, [[10, -5.5], [15.5, -4], [10, -2.5]], '#EB8838', '#7A3E10', 1);
-  circ(ctx, 8, -5.8, 1.1, '#182128');
+  circ(ctx, 6.5, sleep ? -2.5 : -5, 4.4, '#FAF6EA', '#5E5648', 1.2);
+  poly(ctx, [[10, sleep ? -3 : -5.5], [15.5, sleep ? -1.5 : -4], [10, sleep ? 0 : -2.5]], '#EB8838', '#7A3E10', 1);
+  if (sleep) line(ctx, 6.6, -2.6, 9.2, -2.6, '#182128', 1.2);
+  else circ(ctx, 8, -5.8, 1.1, '#182128');
   if (hitA > 0) ell(ctx, 1, -1, 10, 7, 0, `rgba(255,255,255,${hitA})`);
   ctx.restore();
 }
 
 export function drawBoar(ctx, a, t, scale = 1) {
-  const wind = a.aiState === 'windup' && (a.tellTimer || 0) > 0 ? Math.max(0.15, 1 - a.tellTimer / (WILDLIFE.boar?.charge?.windup || 0.38)) : 0;
-  const chg = a.aiState === 'charge' || (a.chargeFor || 0) > 0;
+  const sleep = a.aiState === 'sleep' || a.aiState === 'sleeping' || Boolean(a.sleeping);
+  const wind = !sleep && a.aiState === 'windup' && (a.tellTimer || 0) > 0 ? Math.max(0.15, 1 - a.tellTimer / (WILDLIFE.boar?.charge?.windup || 0.38)) : 0;
+  const chg = !sleep && (a.aiState === 'charge' || (a.chargeFor || 0) > 0);
   const hitA = (a.hitTimer || 0) > 0.05 ? Math.min(0.4, a.hitTimer * 2.2) : 0;
   const ang = Number.isFinite(a.angle) ? a.angle : 0;
   const flip = Math.cos(ang) < -0.1 ? -1 : 1;
-  const trot = Math.sin(t * (chg ? 22 : 8) + (a.id || 1)) * (chg ? 3.5 : 1.8);
+  const trot = sleep ? 0 : Math.sin(t * (chg ? 22 : 8) + (a.id || 1)) * (chg ? 3.5 : 1.8);
   ctx.save(); ctx.translate(a.x, a.y);
   if (wind > 0) {
     ctx.save(); ctx.rotate(ang);
@@ -44,17 +47,35 @@ export function drawBoar(ctx, a, t, scale = 1) {
   }
   ctx.scale(scale, scale); ell(ctx, 0, 8, 16, 7.5, 0, 'rgba(10,14,16,0.44)');
   if (wind > 0) ctx.translate(Math.sin(t * 40) * 1.4, 0);
+  if (sleep) ctx.translate(0, 2.5);
   ctx.scale(flip, 1); ctx.lineCap = 'round';
-  for (const [lx, s] of [[-8, 1], [-3, -1], [5, -1], [9, 1]]) line(ctx, lx, 3, lx + trot * s, 9.5, '#2E1A0E', 3.2);
+  if (!sleep) for (const [lx, s] of [[-8, 1], [-3, -1], [5, -1], [9, 1]]) line(ctx, lx, 3, lx + trot * s, 9.5, '#2E1A0E', 3.2);
   line(ctx, -13, -1, -17, -4, '#4A2B17', 1.8);
-  ell(ctx, 0, 0, 14, 9.2, 0, '#85502E', '#331C0E', 1.6);
+  ell(ctx, 0, 0, 14, sleep ? 8.4 : 9.2, 0, '#85502E', '#331C0E', 1.6);
   ell(ctx, -1, -5.5, 10.5, 3.2, -0.08, '#4D2C16');
-  ell(ctx, 11, -1, 7.2, 6, 0.1, '#754426', '#331C0E', 1.4);
-  ell(ctx, 16.5, 0.5, 3.4, 3.8, 0, '#C98E76', '#4A2B17', 1.1);
+  ell(ctx, 11, sleep ? 1 : -1, 7.2, 6, 0.1, '#754426', '#331C0E', 1.4);
+  ell(ctx, 16.5, sleep ? 2.5 : 0.5, 3.4, 3.8, 0, '#C98E76', '#4A2B17', 1.1);
   poly(ctx, [[14, 2.5], [21.5, -3.5], [16.5, 4.2]], '#FFF8EC', '#6E5E48', 1);
   poly(ctx, [[12.5, -2], [18.5, -7], [14.5, -0.5]], '#FFF8EC', '#6E5E48', 1);
-  circ(ctx, 12.2, -3.2, 1.5, wind > 0 || chg ? '#FFD25E' : '#1F140E');
+  if (sleep) line(ctx, 10.5, -1, 13.8, -1, '#1F140E', 1.4);
+  else circ(ctx, 12.2, -3.2, 1.5, wind > 0 || chg ? '#FFD25E' : '#1F140E');
   if (hitA > 0) ell(ctx, 2, 0, 16, 10, 0, `rgba(255,230,210,${hitA})`);
+  ctx.restore();
+}
+
+function drawSleepZzz(ctx, x, y, t, id) {
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 3; i += 1) {
+    const cyc = (t * 0.55 + i * 0.33 + (id || 1) * 0.17) % 1;
+    const zx = x + 6 + cyc * 9 + Math.sin(cyc * 6) * 2.5;
+    const zy = y - 10 - cyc * 18;
+    ctx.globalAlpha = cyc < 0.2 ? cyc * 4.5 : Math.max(0, (1 - cyc) * 1.15);
+    ctx.font = `bold ${Math.round(7 + cyc * 4)}px "Trebuchet MS", sans-serif`;
+    ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(8,14,22,0.9)';
+    const ch = cyc > 0.55 ? 'Z' : 'z';
+    ctx.strokeText(ch, zx, zy); ctx.fillStyle = '#D8EEFF'; ctx.fillText(ch, zx, zy);
+  }
   ctx.restore();
 }
 
@@ -63,6 +84,9 @@ export function drawAnimals(ctx, state) {
   const t = state.time.elapsed;
   for (const a of state.animals) {
     if (a.kind === 'boar') drawBoar(ctx, a, t); else drawShorefowl(ctx, a, t);
+    if (a.aiState === 'sleep' || a.aiState === 'sleeping' || a.sleeping) {
+      drawSleepZzz(ctx, a.x, a.y - (a.kind === 'boar' ? 5 : 2), t, a.id);
+    }
     if ((a.snaredFor || 0) > 0 || a.aiState === 'snared') {
       const r = (a.radius || 10) * 1.3;
       ctx.save(); ctx.translate(a.x + Math.sin(t * 24 + (a.id || 1)) * 1.4, a.y);

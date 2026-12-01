@@ -118,7 +118,7 @@ export function playEventSounds(audio, state) {
     if (ev.type === 'gather' || ev.type === 'produce') playGatherSound(audio, ev.item);
     else if (ev.type === 'kill') {
       playRecipe(audio, ev.kind === 'wickeater'
-        ? [['t', 'sawtooth', 120, 34, 0.55, 0.28], ['t', 'sine', 523, 784, 0.35, 0.18, 0.1], ['n', 'bandpass', 920, 320, 1.4, 0.24, 0.18]]
+        ? [['t', 'sawtooth', 110, 32, 0.75, 0.3], ['t', 'sine', 523, 784, 0.45, 0.18, 0.12], ['t', 'sine', 784, 1046, 0.55, 0.16, 0.24], ['n', 'bandpass', 1200, 280, 1.2, 0.55, 0.24]]
         : [['t', 'triangle', 420, 180, 0.26, 0.22], ['t', 'sine', 780, 1046, 0.22, 0.14, 0.06], ['n', 'bandpass', 920, 320, 1.4, 0.24, 0.18]]);
     } else if (ev.type === 'phase') {
       if (ev.phase === 'dusk' || ev.phase === 'night') tone(audio, 'sine', 220, 164, 0.45, 0.14);

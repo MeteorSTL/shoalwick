@@ -14,9 +14,18 @@ export function updateSurvival(state) {
     return;
   }
   if (player.hurtFor === 0 && player.hunger >= RECOVERY.minHunger && player.warmth >= RECOVERY.minWarmth) {
-    const rate = player.shelterId === null ? RECOVERY.rate : RECOVERY.shelterRate;
+    const rate = recoveryRate(state);
     player.health = Math.min(SURVIVOR.maxHealth, player.health + rate * STEP);
   }
+}
+
+function recoveryRate(state) {
+  const { player, creatures, animals, time } = state;
+  if (player.shelterId === null) return RECOVERY.rate;
+  const near = (foe) => Math.hypot(foe.x - player.x, foe.y - player.y) <= RECOVERY.threatRadius;
+  if (time.phase === 'night' && !creatures.some(near) &&
+      !animals.some((animal) => (animal.tellTimer > 0 || animal.chargeFor > 0) && near(animal))) return RECOVERY.restRate;
+  return RECOVERY.shelterRate;
 }
 
 function warmthRate(state) {

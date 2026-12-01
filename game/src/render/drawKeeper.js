@@ -21,14 +21,14 @@ export function drawPlayer(ctx, state) {
   const stride = p.moving ? Math.sin(Number.isFinite(p.walkPhase) ? p.walkPhase * Math.PI * 2 : t * 14) : 0;
   const bob = p.moving ? Math.abs(stride) * -2.6 : Math.sin(t * 2.5) * 0.6;
   const sp = (p.swingTimer || 0) > 0 ? p.swingTimer / (VISUAL_TIMING.swing || 0.22) : 0;
-  const thrust = sp > 0 ? Math.sin(sp * Math.PI) * (p.swingKind === 'glassSpear' ? 16 : p.swingKind === 'spear' ? 13 : 7) : 0;
+  const thrust = sp > 0 && p.swingStyle === 'thrust' ? Math.sin(sp * Math.PI) * (p.swingKind === 'glassSpear' ? 16 : 13) : 0;
+  const spearAim = sp > 0 && p.swingStyle === 'slash' ? aim + (0.5 - sp) * 1.45 : aim;
   const hurt = p.hurtFor > 0.55;
   const dashing = p.dashTimer > 0;
   const dashBoost = p.pierceWindow > 0;
   const selItem = state.inventory.slots[state.inventory.selected]?.item;
-  const hasGlass = selItem === 'glassSpear' || state.inventory.slots.some((s) => s?.item === 'glassSpear' && s.count > 0);
-  const spear = hasGlass || state.inventory.slots.some((s) => s?.item === 'spear' && s.count > 0);
-  const glass = selItem === 'glassSpear' || (hasGlass && selItem !== 'spear');
+  const spear = selItem === 'spear' || selItem === 'glassSpear';
+  const glass = selItem === 'glassSpear';
   const lit = p.torchFuel > 0 || selItem === 'torch';
 
   // Translucent dash afterimages trailing behind the keeper during a dash
@@ -52,7 +52,7 @@ export function drawPlayer(ctx, state) {
   ell(ctx, 4.5, 10 - stride * 2.4, 4.2, 3, 0, '#182028', '#0A0F14', 1.2);
 
   ctx.translate(0, bob);
-  if (spear && Math.sin(aim) < -0.25) drawSpear(ctx, flip, aim, thrust, glass);
+  if (spear && Math.sin(spearAim) < -0.25) drawSpear(ctx, flip, spearAim, thrust, glass);
 
   ctx.fillStyle = hurt ? '#F5BCB2' : '#25394A'; ctx.strokeStyle = '#0E171F'; ctx.lineWidth = 1.8;
   ctx.beginPath(); ctx.moveTo(-9, -4); ctx.quadraticCurveTo(-13, 4, -12, 10); ctx.quadraticCurveTo(0, 13, 12, 10); ctx.quadraticCurveTo(13, 4, 9, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -78,6 +78,6 @@ export function drawPlayer(ctx, state) {
   if (lit) glow(ctx, lx, ly + 2, p.torchFuel > 0 ? 18 : 11, 'rgba(255,236,152,0.95)', 'rgba(255,152,42,0.5)', 'rgba(255,152,42,0)');
   rrect(ctx, lx - 3.6, ly - 2.5, 7.2, 8.5, 1.8, lit ? '#FFE88A' : '#8C7A56', '#B88B4A', 1.6);
   poly(ctx, [[lx - 5, ly - 2.5], [lx, ly - 6], [lx + 5, ly - 2.5]], '#B88B4A');
-  if (spear && Math.sin(aim) >= -0.25) drawSpear(ctx, flip, aim, thrust, glass);
+  if (spear && Math.sin(spearAim) >= -0.25) drawSpear(ctx, flip, spearAim, thrust, glass);
   ctx.restore();
 }

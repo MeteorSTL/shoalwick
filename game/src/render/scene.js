@@ -11,7 +11,7 @@ import { drawAnimals } from './drawAnimals.js';
 import { drawHud } from './hud.js';
 import { drawChestPanel } from '../ui/chestPanel.js';
 import { openChest } from '../controls.js';
-import { drawFloatingTexts, drawParticles } from './particles.js';
+import { drawBossRemains, drawFloatingTexts, drawParticles } from './particles.js';
 
 /** Per-run render caches: the baked terrain and the offscreen light map. */
 export function createSceneCache(state) {
@@ -36,11 +36,12 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   if (controls?.preview) drawBuildPreview(ctx, state, controls.preview);
   drawAnimals(ctx, state);
   drawCreatures(ctx, state);
+  drawBossRemains(ctx, fx);
   if (state.status === 'playing') drawPlayer(ctx, state);
   drawParticles(ctx, fx);
   ctx.restore();
 
-  drawLightingAndFog(ctx, state, camera, cache.lighting, width, height);
+  drawLightingAndFog(ctx, state, camera, cache.lighting, width, height, fx);
 
   ctx.save();
   applyCameraTransform(ctx, camera, width, height);

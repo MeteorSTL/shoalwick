@@ -26,7 +26,7 @@ export const PHASES = [
 
 export const FOG = { outerRadius: 760, innerRadius: 140 };
 export const WAVE = { duskProgress: 0.64, fogBand: 55, minDistance: 135, preferredDistance: 390 };
-export const RECOVERY = { minHunger: 60, minWarmth: 55, rate: 0.6, shelterRate: 1.5 };
+export const RECOVERY = { minHunger: 60, minWarmth: 55, rate: 0.6, shelterRate: 1.5, restRate: 4, threatRadius: 145 };
 export const VISUAL_TIMING = { gather: 0.20, swing: 0.22, hit: 0.18, cook: 1.2 };
 export const DASH = { duration: 0.15, speed: 420, cooldown: 3, pierceGrace: 0.22 };
 export const WARMTH = {
@@ -100,7 +100,7 @@ export const BUILDINGS = {
   palisade: { radius: 17, health: 110 },
   lantern: { radius: 14, health: 100, light: 132, fuel: 100, maxFuel: 195, woodFuel: 65 },
   dryingRack: { radius: 19, health: 70 },
-  hut: { radius: 33, health: 170, shelterRadius: 26, slots: 8 },
+  hut: { radius: 33, health: 170, shelterRadius: 32, storageRadius: 110, slots: 8 },
   snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
   chest: { radius: 16, health: 100, slots: 4, attachmentReach: 86 },
   pen: { radius: 34, health: 125, passable: true, capacity: 3, productLimit: 6, captureReach: 128 },
@@ -122,12 +122,14 @@ export const CREATURES = {
 export const COMBAT = {
   strikes: {
     unarmed: { reach: 45, arc: Math.PI * 0.29, damage: 12 },
-    spear: { reach: 120, arc: Math.PI * 0.19, damage: 30, throwDamage: 34 },
-    glassSpear: { reach: 145, arc: Math.PI * 0.19, damage: 46, throwDamage: 50 },
+    spear: { reach: 128, slashReach: 100, arc: Math.PI * 0.29, width: 32, damage: 30, throwDamage: 34 },
+    glassSpear: { reach: 153, slashReach: 120, arc: Math.PI * 0.29, width: 35, damage: 46, throwDamage: 50 },
   },
   cooldown: 1,
   knockback: 18,
-  pierce: { damageScale: 1.55, knockback: 46 },
+  knockbackTime: 0.2,
+  thrustFacing: Math.cos(Math.PI / 8),
+  pierce: { damageScale: 1.55, reachBonus: 18, widthBonus: 14, knockback: 64 },
   throw: { reach: 160, speed: 640, radius: 2 },
 };
 

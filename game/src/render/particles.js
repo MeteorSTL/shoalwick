@@ -5,11 +5,11 @@ import { addCameraShake } from './camera.js';
 
 const GATHER_COL = { wood: '#B88D60', stone: '#8F9AA6', reed: '#A6B86C', berries: '#E84D4D', fish: '#98D4E0', mistglass: '#7EF2E6', egg: '#F5EFE0', meat: '#D96259' };
 
-export function createParticleSystem() { return { particles: [], popups: [], slashes: [], counter: 1 }; }
+export function createParticleSystem() { return { particles: [], popups: [], slashes: [], dissolves: [], counter: 1 }; }
 
 function rand(sys) { sys.counter = (sys.counter * 1664525 + 1013904223) >>> 0; return sys.counter / 0xffffffff; }
 
-function push(sys, p) { if (sys.particles.length >= 180) sys.particles.shift(); sys.particles.push(p); }
+function push(sys, p) { if (sys.particles.length >= 240) sys.particles.shift(); sys.particles.push(p); }
 
 export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
   if (sys.popups.length >= 16) sys.popups.shift();
@@ -17,7 +17,8 @@ export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
 }
 
 export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA', style = 'arc') {
-  sys.slashes.push({ x, y, angle, radius, color, style, age: 0, life: style === 'pierce' ? 0.24 : style === 'punch' ? 0.13 : 0.18 });
+  const life = style === 'pierce' ? 0.44 : style === 'thrust' ? 0.22 : style === 'punch' ? 0.14 : 0.18;
+  sys.slashes.push({ x, y, angle, radius, color, style, age: 0, life });
 }
 
 function burst(sys, x, y, n, color, v0, v1, s0, s1, l0, l1, g = 0) {
@@ -38,15 +39,33 @@ export function ingestEvents(sys, state, cam = null) {
         break;
       case 'swing': case 'strike': {
         const a = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1);
-        const pierce = ev.pierce;
+        const pierce = Boolean(ev.pierce);
         if (ev.kind === 'unarmed' && !pierce) {
-          addSlashArc(sys, p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, a, 14, '#F5E8CE', 'punch');
+          // Unarmed: short curved arc slash right in front of the fist
+          addSlashArc(sys, p.x + Math.cos(a) * 12, p.y + Math.sin(a) * 12, a, 18, '#F5E8CE', 'punch');
           burst(sys, p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 4, '#F5E8CE', 18, 46, 1.5, 2.8, 0.12, 0.22);
+        } else if (ev.style === 'slash') {
+          const color = ev.kind === 'glassSpear' ? '#8CF5EA' : '#EDF8FC';
+          addSlashArc(sys, ev.x, ev.y, a, ev.reach, color, 'arc');
         } else {
+          // Spear / Glass Spear: directional triangular thrust (huge long-lasting cone on dash-pierce!)
           const glass = ev.kind === 'glassSpear';
-          const r = Number.isFinite(ev.reach) ? Math.min(86, ev.reach * 0.56) : (glass ? 72 : 56);
-          addSlashArc(sys, p.x, p.y, a, pierce ? Math.max(76, r * 1.15) : r, pierce ? (glass ? '#A8FFF6' : '#FFE484') : (glass ? '#9CF7EE' : '#EAF7FC'), pierce ? 'pierce' : 'arc');
-          if (pierce && cam) addCameraShake(cam, 5.5);
+          const reach = Number.isFinite(ev.reach) ? ev.reach : (glass ? 145 : 120);
+          const len = reach;
+          const col = pierce ? (glass ? '#A8FFF6' : '#FFE47A') : (glass ? '#8CF5EA' : '#EDF8FC');
+          addSlashArc(sys, p.x, p.y, a, len, col, pierce ? 'pierce' : 'thrust');
+          if (pierce) {
+            for (let i = 0; i < 12; i += 1) {
+              const sp = 75 + rand(sys) * 125;
+              const spread = (rand(sys) - 0.5) * 0.42;
+              push(sys, {
+                x: p.x + Math.cos(a) * 24, y: p.y + Math.sin(a) * 24,
+                vx: Math.cos(a + spread) * sp, vy: Math.sin(a + spread) * sp,
+                g: 0, size: 2 + rand(sys) * 2.6, color: i % 2 ? col : '#FFF8D6', age: 0, life: 0.34 + rand(sys) * 0.22, kind: 'ember',
+              });
+            }
+            if (cam) addCameraShake(cam, 7.5);
+          }
         }
         break;
       }
@@ -76,10 +95,21 @@ export function ingestEvents(sys, state, cam = null) {
       }
       case 'kill': {
         const boss = ev.kind === 'wickeater'; const big = boss || ev.kind === 'lurker';
-        burst(sys, ev.x, ev.y, boss ? 28 : big ? 18 : 14, boss ? '#FFB84D' : big ? '#FF5E88' : '#7EF2E6', 32, boss ? 145 : 115, 2.2, boss ? 6 : 5, 0.35, boss ? 0.95 : 0.72);
-        burst(sys, ev.x, ev.y, boss ? 14 : 8, '#1B3A46', 18, 60, 4, 7, 0.45, 0.85, -18);
-        addFloatingText(sys, ev.x, ev.y - 18, boss ? 'WICKEATER SLAIN!' : big ? 'LURKER SLAIN!' : 'SLAIN', boss ? '#FFE484' : '#A8FFF6');
-        if (cam) addCameraShake(cam, boss ? 12 : big ? 8 : 5);
+        if (boss) {
+          // Keep Wickeater's fracturing body & golden supernova centered at boss position for 1.8s
+          const ang = Math.atan2(p.y - ev.y, p.x - ev.x);
+          sys.dissolves.push({ x: ev.x, y: ev.y, angle: ang, age: 0, life: 1.8 });
+          burst(sys, ev.x, ev.y, 34, '#FFE47A', 55, 220, 2.6, 6.2, 0.8, 1.6, -24);
+          burst(sys, ev.x, ev.y, 28, '#FF8C24', 40, 185, 2.4, 5.6, 0.75, 1.5, -34);
+          burst(sys, ev.x, ev.y, 20, '#2B2118', 25, 120, 3.8, 7.2, 0.8, 1.45, -22);
+          addFloatingText(sys, ev.x, ev.y - 52, 'THE WICKEATER DISSOLVES!', '#FFE884');
+          if (cam) addCameraShake(cam, 14);
+        } else {
+          burst(sys, ev.x, ev.y, big ? 18 : 14, big ? '#FF5E88' : '#7EF2E6', 32, 115, 2.2, 5, 0.35, 0.72);
+          burst(sys, ev.x, ev.y, 8, '#1B3A46', 18, 60, 4, 7, 0.45, 0.85, -18);
+          addFloatingText(sys, ev.x, ev.y - 18, big ? 'LURKER SLAIN!' : 'SLAIN', '#A8FFF6');
+          if (cam) addCameraShake(cam, big ? 8 : 5);
+        }
         break;
       }
       case 'bossSpawn':
@@ -143,6 +173,59 @@ export function updateParticles(sys, state, dt) {
     sys.slashes[i].age += dt;
     if (sys.slashes[i].age >= sys.slashes[i].life) sys.slashes.splice(i, 1);
   }
+  for (let i = sys.dissolves.length - 1; i >= 0; i -= 1) {
+    const d = sys.dissolves[i]; d.age += dt;
+    if (d.age >= d.life) { sys.dissolves.splice(i, 1); continue; }
+    // Continuous rising golden-ash stream while Wickeater dissolves
+    if (d.age < d.life * 0.75 && rand(sys) < dt * 28) {
+      const a = rand(sys) * Math.PI * 2; const r = rand(sys) * 32 * (1 + d.age);
+      push(sys, {
+        x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r * 0.7,
+        vx: (rand(sys) - 0.5) * 24, vy: -28 - rand(sys) * 42, g: -12,
+        size: 1.8 + rand(sys) * 3, color: rand(sys) > 0.35 ? '#FFE47A' : '#FF9A36', age: 0, life: 0.7 + rand(sys) * 0.5, kind: 'ember',
+      });
+    }
+  }
+}
+
+function drawStrikeShape(ctx, s) {
+  const t = s.age / s.life;
+  ctx.save(); ctx.globalAlpha = Math.max(0, (1 - t) * 0.94); ctx.strokeStyle = s.color; ctx.lineCap = 'round';
+  if (s.style === 'pierce') {
+    // Bold glowing forward triangular piercing lance + twin shockwave arcs
+    ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+    const w = 16 * (1 - t * 0.45);
+    const len = s.radius * (0.85 + t * 0.18);
+    ctx.fillStyle = s.color;
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.42);
+    ctx.beginPath(); ctx.moveTo(10, -w * 1.45); ctx.lineTo(len, 0); ctx.lineTo(10, w * 1.45); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.95);
+    ctx.fillStyle = '#FFFDF0';
+    ctx.beginPath(); ctx.moveTo(12, -w * 0.42); ctx.lineTo(len * 0.96, 0); ctx.lineTo(12, w * 0.42); ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 2.6 * (1 - t * 0.35);
+    ctx.beginPath(); ctx.moveTo(10, -w); ctx.lineTo(len, 0); ctx.lineTo(10, w); ctx.stroke();
+    ctx.beginPath(); ctx.arc(len * 0.55, 0, 12 + t * 26, -0.88, 0.88); ctx.stroke();
+    ctx.beginPath(); ctx.arc(len * 0.82, 0, 8 + t * 22, -0.72, 0.72); ctx.stroke();
+  } else if (s.style === 'thrust') {
+    // Clean directional triangular spear thrust cone
+    ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+    const w = 9 * (1 - t * 0.4);
+    ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, (1 - t) * 0.34);
+    ctx.beginPath(); ctx.moveTo(12, -w); ctx.lineTo(s.radius, 0); ctx.lineTo(12, w); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+    ctx.lineWidth = 2.4 * (1 - t * 0.4);
+    ctx.beginPath(); ctx.moveTo(14, -w * 0.75); ctx.lineTo(s.radius, 0); ctx.lineTo(14, w * 0.75); ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(s.radius * 0.94, 0); ctx.stroke();
+  } else if (s.style === 'punch') {
+    // Compact unarmed curved arc slash
+    ctx.lineWidth = 3.2 * (1 - t * 0.5);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 5, s.angle - 0.62, s.angle + 0.62); ctx.stroke();
+  } else {
+    ctx.lineWidth = 4 * (1 - t * 0.5);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - 0.65, s.angle + 0.65); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawParticles(ctx, sys) {
@@ -152,29 +235,88 @@ export function drawParticles(ctx, sys) {
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.6, p.kind === 'smoke' ? p.size * (1 + t * 0.9) : p.size * (1 - t * 0.4)), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  for (const s of sys.slashes) {
-    const t = s.age / s.life;
-    ctx.save(); ctx.globalAlpha = Math.max(0, (1 - t) * 0.92); ctx.strokeStyle = s.color; ctx.lineCap = 'round';
-    if (s.style === 'pierce') {
-      // Blazing tapered dash-pierce lance thrust + shockwave ring
-      ctx.translate(s.x, s.y); ctx.rotate(s.angle);
-      ctx.fillStyle = s.color;
-      ctx.beginPath(); ctx.moveTo(8, -5 * (1 - t)); ctx.lineTo(s.radius, 0); ctx.lineTo(8, 5 * (1 - t)); ctx.closePath(); ctx.fill();
-      ctx.lineWidth = 2.6 * (1 - t * 0.4);
-      ctx.beginPath(); ctx.arc(s.radius * 0.72, 0, 10 + t * 18, -0.9, 0.9); ctx.stroke();
-    } else if (s.style === 'punch') {
-      // Compact unarmed jab impact (distinct from spear sweep)
-      ctx.lineWidth = 3.2 * (1 - t * 0.5);
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 6, s.angle - 0.45, s.angle + 0.45); ctx.stroke();
-    } else {
-      ctx.lineWidth = 4 * (1 - t * 0.5);
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - 0.65, s.angle + 0.65); ctx.stroke();
+  for (const s of sys.slashes) if (s.style !== 'pierce') drawStrikeShape(ctx, s);
+}
+
+// Fracturing Wickeater body drawn BEFORE drawPlayer so the keeper is never hidden behind it!
+export function drawBossRemains(ctx, sys) {
+  if (!sys.dissolves?.length) return;
+  for (const d of sys.dissolves) {
+    const t = d.age / d.life;
+    const fade = Math.max(0, 1 - t);
+    const split = t * 24;
+    ctx.save(); ctx.translate(d.x, d.y);
+    ctx.rotate(d.angle || 0);
+    ctx.scale(1.42, 1.42);
+    ctx.globalAlpha = Math.max(0, 1 - t * 1.15);
+
+    const trace = (pts) => {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+    };
+
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(-split * 0.18, s * split * 0.55);
+      ctx.rotate(s * t * 0.28);
+      trace([[12, s * 13], [28, s * 19], [40, s * 10], [22, s * 5]]);
+      ctx.fillStyle = '#2B2118'; ctx.fill(); ctx.strokeStyle = '#E2B14D'; ctx.lineWidth = 1.6; ctx.stroke();
+
+      trace([[25, s * 1], [16, s * 22], [-5, s * 25], [-23, s * 17], [-26, s * 1]]);
+      ctx.fillStyle = '#16120F'; ctx.fill(); ctx.strokeStyle = '#FFE47A'; ctx.lineWidth = 1.8; ctx.stroke();
+
+      trace([[13, s * 2], [5, s * 16], [-13, s * 16], [-19, s * 2]]);
+      ctx.fillStyle = '#3B2D1E'; ctx.fill(); ctx.strokeStyle = '#FFB84D'; ctx.lineWidth = 1.3; ctx.stroke();
+
+      ctx.strokeStyle = '#FFF6B8'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 2); ctx.lineTo(8, s * 12); ctx.lineTo(15, s * 17);
+      ctx.moveTo(-4, s * 3); ctx.lineTo(-12, s * 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const coreR = 24 + t * 24;
+    const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, coreR);
+    cg.addColorStop(0, `rgba(255,254,230,${fade})`);
+    cg.addColorStop(0.5, `rgba(255,188,68,${fade * 0.82})`);
+    cg.addColorStop(1, 'rgba(255,112,24,0)');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, coreR, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#FFF7B2';
+    for (const [ex, ey, er] of [[18, -5 - split * 0.4, 2.6], [21 + split * 0.25, 0, 3.6], [18, 5 + split * 0.4, 2.6]]) {
+      ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
 }
 
+function drawBossHalo(ctx, d) {
+  const t = d.age / d.life;
+  const fade = Math.max(0, 1 - t);
+  ctx.save(); ctx.translate(d.x, d.y);
+  // Outer golden shockwave rings & sunburst rays above night darkness (hollow center keeps keeper crisp!)
+  ctx.strokeStyle = '#FFE884'; ctx.lineWidth = 5 * (1 - t * 0.65); ctx.globalAlpha = fade * 0.92;
+  ctx.beginPath(); ctx.arc(0, 0, 48 + t * 185, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#FF942E'; ctx.lineWidth = 3 * (1 - t * 0.65); ctx.globalAlpha = fade * 0.8;
+  ctx.beginPath(); ctx.arc(0, 0, 32 + t * 130, 0, Math.PI * 2); ctx.stroke();
+
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2 + t * 0.25;
+    const r0 = 38 + t * 32; const r1 = 88 + t * 140;
+    ctx.strokeStyle = i % 2 ? '#FFF6B8' : '#FFB84D';
+    ctx.lineWidth = (i % 2 ? 3.2 : 2.2) * fade;
+    ctx.globalAlpha = fade * 0.82;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawFloatingTexts(ctx, sys) {
+  // Draw outer golden boss halos & blazing dash-pierce lances ABOVE night darkness!
+  for (const d of sys.dissolves) drawBossHalo(ctx, d);
+  for (const s of sys.slashes) if (s.style === 'pierce') drawStrikeShape(ctx, s);
   if (!sys.popups.length) return;
   ctx.save(); ctx.font = 'bold 11px "Trebuchet MS", "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pop of sys.popups) {

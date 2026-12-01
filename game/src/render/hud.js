@@ -1,7 +1,7 @@
 // Weathered brass & slate nautical HUD: vitals, clock, boss bar, 7-slot hotbar, grouped craft drawer.
 
 import { COMBAT, DASH, INVENTORY_SLOTS, ITEMS, RECIPES, SURVIVOR } from '../config.js';
-import { canCraft } from '../systems/crafting.js';
+import { canCraft, craftHut } from '../systems/crafting.js';
 import { countItem } from '../systems/inventory.js';
 import { circ, ell, line, poly, rrect } from './shapes.js';
 
@@ -210,8 +210,20 @@ function drawVitalBar(ctx, x, y, w, label, val, max, top, bot, kind) {
     ell(ctx, x + 10, y + 8.5, 6.5, 4, 0, '#E89B38');
     poly(ctx, [[x + 4, y + 8.5], [x, y + 4.5], [x, y + 12.5]], '#E89B38');
   } else {
-    ctx.fillStyle = '#62B8D9';
-    ctx.beginPath(); ctx.moveTo(x + 9, y + 1); ctx.quadraticCurveTo(x + 16, y + 9, x + 9, y + 15); ctx.quadraticCurveTo(x + 2, y + 9, x + 9, y + 1); ctx.fill();
+    // Crisp two-tone campfire flame icon for WARMTH (replaces old water-drop shape)
+    ctx.fillStyle = '#F27D24';
+    ctx.beginPath();
+    ctx.moveTo(x + 9, y + 0.5);
+    ctx.quadraticCurveTo(x + 16, y + 7.5, x + 13.5, y + 13.5);
+    ctx.quadraticCurveTo(x + 9, y + 16.5, x + 4.5, y + 13.5);
+    ctx.quadraticCurveTo(x + 2, y + 7.5, x + 9, y + 0.5);
+    ctx.fill();
+    ctx.fillStyle = '#FFE484';
+    ctx.beginPath();
+    ctx.moveTo(x + 9, y + 6);
+    ctx.quadraticCurveTo(x + 12.5, y + 10.5, x + 9, y + 14.2);
+    ctx.quadraticCurveTo(x + 5.5, y + 10.5, x + 9, y + 6);
+    ctx.fill();
   }
   ctx.font = `12px ${UI}`; ctx.fillStyle = '#E8DCC2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 21, y + 9);
@@ -340,6 +352,7 @@ function drawHotbar(ctx, state, { hotbar, slots }) {
 }
 
 function drawCraftDrawer(ctx, state, rect) {
+  const storage = craftHut(state)?.storage;
   drawBrassPanel(ctx, rect.x, rect.y, rect.w, rect.h);
   const tight = rect.rowH <= 35;
   ctx.save();
@@ -356,7 +369,7 @@ function drawCraftDrawer(ctx, state, rect) {
       continue;
     }
     const rec = RECIPES[row.id];
-    const ok = canCraft(state.inventory, row.id);
+    const ok = canCraft(state.inventory, row.id, storage);
     const bh = row.h - 4;
     rrect(ctx, row.x, row.y, row.w, bh, 5, ok ? 'rgba(34,56,46,0.88)' : 'rgba(18,28,36,0.78)', ok ? '#7EC98A' : '#3E4C57', 1.1);
     drawItemIcon(ctx, rec.item, row.x + 18, row.y + bh * 0.5, tight ? 20 : 22);
@@ -372,7 +385,7 @@ function drawCraftDrawer(ctx, state, rect) {
     const drawPills = (list, py) => {
       let cx = row.x + row.w - 6;
       for (const [m, need] of list.slice().reverse()) {
-        const have = countItem(state.inventory, m);
+        const have = countItem(state.inventory, m) + (storage ? countItem(storage, m) : 0);
         const txt = `${m[0].toUpperCase() + m.slice(1)} ${have}/${need}`;
         const pw = Math.ceil(ctx.measureText(txt).width) + (stacked ? 8 : 10);
         const px = cx - pw;

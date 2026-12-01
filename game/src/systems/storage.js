@@ -15,6 +15,27 @@ export function chestHutAt(state, x, y) {
   return owner;
 }
 
+export function nearbyStorageHut(state, { x, y }, condition) {
+  let owner = null;
+  let nearest = BUILDINGS.hut.storageRadius;
+  for (const hut of state.buildings) {
+    if (hut.kind !== 'hut' || !hut.storage) continue;
+    const distance = Math.hypot(x - hut.x, y - hut.y);
+    if (distance > nearest || (condition && !condition(hut))) continue;
+    owner = hut;
+    nearest = distance;
+  }
+  return owner;
+}
+
+export function toggleAutoFuel(state, id) {
+  const hut = reachableChest(state, id);
+  if (!hut) return 'chestOutOfReach';
+  hut.autoFuel = !hut.autoFuel;
+  state.events.push({ type: 'autoFuel', id: hut.id, enabled: hut.autoFuel });
+  return null;
+}
+
 export function attachChest(hut, chest) {
   chest.hutId = hut.id;
   hut.storage.slots.push(...Array(BUILDINGS.chest.slots).fill(null));

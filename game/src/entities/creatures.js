@@ -4,6 +4,7 @@ import { dropMistglass } from '../world/resources.js';
 import { isWalkable, tileCenter } from '../world/terrain.js';
 import { damageBuilding, overlaps } from '../systems/building.js';
 import { feedOnBait, findBait } from '../systems/bait.js';
+import { updateKnockback } from '../systems/combat.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
@@ -85,9 +86,13 @@ export function updateCreatures(state) {
     creature.slowedFor = Math.max(0, (creature.slowedFor ?? 0) - STEP);
     if (updateSnared(state, creature)) {
       resetSlam(creature);
+      creature.knockbackTimer = 0;
       creature.fleeing = false;
       creature.orbitLightId = null;
       creature.aiState = 'snared';
+    } else if (updateKnockback(state, creature)) {
+      resetSlam(creature);
+      creature.aiState = 'knockback';
     } else {
       updateCreature(state, creature, playerLit);
     }
