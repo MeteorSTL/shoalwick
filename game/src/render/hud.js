@@ -10,10 +10,10 @@ const UI = 'bold "Trebuchet MS", "Segoe UI", sans-serif';
 
 const HINTS = {
   campfire: 'Light + Cook', torch: 'Mobile Light', spear: 'Long-Reach Strike',
-  glassSpear: 'Crystal Heavy Strike', palisade: 'Blocks Threats', lantern: 'Wide Safe Light',
-  dryingRack: 'Dries Raw Fish', hut: 'Shelter + 8 Storage', snare: 'Roots Threats',
+  glassSpear: 'Crystal Heavy Strike', palisade: 'Links Into Wall', gate: 'Player Pass · Blocks Fog',
+  lantern: 'Wide Safe Light', dryingRack: 'Dries Raw Fish', hut: 'Shelter + 8 Storage', snare: 'Roots Threats',
   stakeBed: 'Damages + Slows', poultice: 'Restores Health', lure: 'Attracts to Traps',
-  chest: '+4 Hut Storage', pen: 'Houses Livestock',
+  chest: '+4 Hut Storage', pen: 'Houses 4 Livestock',
 };
 
 const GROUPS = [
@@ -104,6 +104,12 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       for (const px of [-7, 0, 7]) poly(ctx, [[px - 3, 9], [px - 3, -4], [px, -10], [px + 3, -4], [px + 3, 9]], '#8A6340', '#332011', 1.2);
       line(ctx, -10, 1, 10, 1, '#D1B88C', 1.8);
       break;
+    case 'gateKit': case 'gate':
+      rrect(ctx, -8, -5, 16, 11, 1.5, '#9A7248', '#332011', 1.3);
+      line(ctx, -6, -3, 6, 4, '#6B4828', 1.8); line(ctx, -6, 4, 6, -3, '#6B4828', 1.8);
+      for (const gx of [-9.5, 9.5]) { rrect(ctx, gx - 2.6, -8, 5.2, 16, 1.5, '#694628', '#26170A', 1.2); circ(ctx, gx, -7.5, 2, '#E0B866'); }
+      circ(ctx, 4.5, 0.5, 1.6, '#FFD375');
+      break;
     case 'lanternKit': case 'lantern':
       ctx.strokeStyle = '#2B3540'; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.moveTo(-5, 10); ctx.lineTo(-5, -8); ctx.quadraticCurveTo(-5, -12, 3, -10); ctx.stroke();
@@ -158,9 +164,9 @@ function buildCraftRows(x, topY, w, craftGroup = null) {
   const all = Object.keys(RECIPES);
   const filtered = craftGroup ? GROUPS.filter(([k]) => k === craftGroup) : GROUPS;
   const visibleCount = filtered.reduce((n, [k]) => n + all.filter((id) => (RECIPES[id].group || 'supplies') === k).length, 0);
-  const rowH = craftGroup ? 42 : visibleCount > 12 ? 34 : visibleCount > 10 ? 36 : visibleCount > 7 ? 38 : 44;
-  const headerH = craftGroup ? 54 : 30;
-  const groupH = 19;
+  const rowH = craftGroup ? 42 : visibleCount >= 15 ? 31 : visibleCount > 12 ? 34 : visibleCount > 10 ? 36 : visibleCount > 7 ? 38 : 44;
+  const headerH = craftGroup ? 54 : visibleCount >= 15 ? 26 : 30;
+  const groupH = visibleCount >= 15 ? 17 : 19;
   const tabs = craftGroup ? GROUPS.map(([key], i) => {
     const tw = Math.floor((w - 28) / 3);
     return { key, label: TAB_LABELS[key], x: x + 10 + i * (tw + 4), y: topY + 26, w: tw, h: 22 };
@@ -319,7 +325,7 @@ function selectedHint(slot, elapsed) {
   if (slot.item === 'torch') return `${n} — Press [T] to Light Torch`;
   if (d?.health && !d?.hunger) return `${n} — Press [E] to Heal (+${d.health} Health)`;
   if (d?.hunger) return `${n} — Press [E] to Eat (+${d.hunger} Hunger${d.health ? ` · +${d.health} HP` : ''})`;
-  if (slot.item === 'mistglass') return `${n} — for Lantern Post / Glass Spear`;
+  if (slot.item === 'mistglass') return `${n} — for Lighthouse / Lantern / Glass Spear`;
   if (slot.item === 'glassSpear') return `${n} — LMB Crystal Strike · RMB Throw`;
   if (slot.item === 'spear') return `${n} — LMB Strike · RMB Throw`;
   return `${n} — Press [C] to Craft`;
@@ -365,11 +371,12 @@ function drawHotbar(ctx, state, { hotbar, slots }) {
 function drawCraftDrawer(ctx, state, rect) {
   const storage = craftHut(state)?.storage;
   drawBrassPanel(ctx, rect.x, rect.y, rect.w, rect.h);
+  const compact = rect.rowH <= 32;
   const tight = rect.rowH <= 35;
   ctx.save();
   ctx.font = `bold 13px ${SERIF}`; ctx.fillStyle = '#FFE4A8';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + 15);
+  ctx.fillText('CRAFT & BUILD  [C]', rect.x + 14, rect.y + (compact ? 13 : 15));
 
   for (const tab of rect.tabs || []) {
     const active = tab.key === rect.craftGroup;
@@ -389,18 +396,18 @@ function drawCraftDrawer(ctx, state, rect) {
     }
     const rec = RECIPES[row.id];
     const ok = canCraft(state.inventory, row.id, storage);
-    const bh = row.h - 4;
+    const bh = row.h - (compact ? 3 : 4);
     rrect(ctx, row.x, row.y, row.w, bh, 5, ok ? 'rgba(34,56,46,0.88)' : 'rgba(18,28,36,0.78)', ok ? '#7EC98A' : '#3E4C57', 1.1);
-    drawItemIcon(ctx, rec.item, row.x + 18, row.y + bh * 0.5, tight ? 20 : 22);
-    ctx.font = `${tight ? 11.5 : 12}px ${UI}`; ctx.fillStyle = ok ? '#FFF5DC' : '#9AAAB5'; ctx.textAlign = 'left';
-    ctx.fillText(rec.label, row.x + 38, row.y + (tight ? 9.5 : 11.5));
-    ctx.font = `${tight ? 9.5 : 10}px ${UI}`; ctx.fillStyle = '#9BB2BD';
-    ctx.fillText(HINTS[row.id] || '', row.x + 38, row.y + (tight ? 22 : 24));
+    drawItemIcon(ctx, rec.item, row.x + 18, row.y + bh * 0.5, compact ? 18 : tight ? 20 : 22);
+    ctx.font = `${compact ? 11 : tight ? 11.5 : 12}px ${UI}`; ctx.fillStyle = ok ? '#FFF5DC' : '#9AAAB5'; ctx.textAlign = 'left';
+    ctx.fillText(rec.label, row.x + 38, row.y + (compact ? 8.5 : tight ? 9.5 : 11.5));
+    ctx.font = `${compact ? 9 : tight ? 9.5 : 10}px ${UI}`; ctx.fillStyle = '#9BB2BD';
+    ctx.fillText(HINTS[row.id] || '', row.x + 38, row.y + (compact ? 19.5 : tight ? 22 : 24));
 
     const costs = Object.entries(rec.cost);
     const stacked = costs.length >= 3;
-    const ph = stacked ? Math.min(13, Math.floor((bh - 3) / 2)) : tight ? 18 : 19;
-    ctx.font = `${stacked ? 9.5 : 10}px ${UI}`;
+    const ph = stacked ? Math.min(compact ? 11.5 : 13, Math.floor((bh - 3) / 2)) : compact ? 17 : tight ? 18 : 19;
+    ctx.font = `${stacked ? (compact ? 8.8 : 9.5) : 10}px ${UI}`;
     const drawPills = (list, py) => {
       let cx = row.x + row.w - 6;
       for (const [m, need] of list.slice().reverse()) {

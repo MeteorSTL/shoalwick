@@ -98,16 +98,43 @@ export function drawAnimals(ctx, state) {
 }
 
 export function drawPenOccupants(ctx, pen, t) {
-  for (const [i, cap] of (pen.animals || []).entries()) {
-    const o = t * 0.45 + i * 2.1;
-    const p = { id: cap.id || i + 1, x: pen.x + Math.cos(o) * pen.radius * 0.42, y: pen.y + Math.sin(o) * pen.radius * 0.28, angle: o + 1.57, aiState: 'wander' };
-    if (cap.kind === 'boar') drawBoar(ctx, p, t, 0.72); else drawShorefowl(ctx, p, t, 0.85);
+  const r = pen.radius || 34;
+  const ry = r * 0.74;
+  const eggs = pen.products?.egg || 0;
+  const meat = pen.products?.meat || 0;
+  // Visible speckled shorefowl eggs nestled on a woven straw nest on the pen floor!
+  if (eggs > 0) {
+    const nx = pen.x - r * 0.42; const ny = pen.y + ry * 0.34;
+    ell(ctx, nx, ny + 2, 13.5, 8.5, 0, 'rgba(30,22,12,0.34)');
+    ell(ctx, nx, ny, 13, 8, 0, '#9E7F43', '#523C1B', 1.4);
+    ell(ctx, nx, ny, 9.5, 5.6, 0, '#C7A65C');
+    const offsets = [[-4.5, -1.2], [2.5, -2], [-1, 2.2], [5.5, 1.5], [-6.5, 2.5], [1.5, -4.5]];
+    const shown = Math.min(eggs, offsets.length);
+    for (let i = 0; i < shown; i += 1) {
+      const [ox, oy] = offsets[i];
+      ell(ctx, nx + ox, ny + oy + 1.4, 3.8, 2.2, 0, 'rgba(20,16,10,0.28)');
+      ell(ctx, nx + ox, ny + oy, 3.8, 4.9, (i % 2 ? 0.18 : -0.15), '#F7F1E2', '#6E5D46', 1.15);
+      ell(ctx, nx + ox - 1.1, ny + oy - 1.4, 1.2, 1.8, -0.1, '#FFFFFF');
+      circ(ctx, nx + ox + 1.1, ny + oy + 1, 0.7, '#B09876');
+    }
   }
-  const eggs = pen.products?.egg || 0; const meat = pen.products?.meat || 0;
-  if (eggs + meat > 0) {
-    const bx = pen.x + (pen.radius || 34) - 10; const by = pen.y + (pen.radius || 34) * 0.52;
+  const caps = pen.animals || [];
+  for (const [i, cap] of caps.entries()) {
+    const o = t * 0.45 + i * ((Math.PI * 2) / Math.max(1, caps.length)) + 0.4;
+    const radScale = caps.length > 2 ? (i % 2 ? 0.52 : 0.34) : 0.42;
+    const p = {
+      id: cap.id || i + 1,
+      x: pen.x + Math.cos(o) * r * radScale,
+      y: pen.y + Math.sin(o) * ry * (radScale * 0.88),
+      angle: o + 1.57,
+      aiState: 'wander',
+    };
+    if (cap.kind === 'boar') drawBoar(ctx, p, t, r >= 44 ? 0.82 : 0.72);
+    else drawShorefowl(ctx, p, t, r >= 44 ? 0.94 : 0.85);
+  }
+  if (meat > 0) {
+    const bx = pen.x + r - 11; const by = pen.y + ry * 0.62;
     circ(ctx, bx, by, 8.5, 'rgba(20,30,36,0.88)', '#E6C27A', 1.4);
-    if (eggs > 0) ell(ctx, bx - (meat > 0 ? 2.2 : 0), by, 3, 4, 0.1, '#F5EFE0', '#7D6E56', 0.9);
-    if (meat > 0) ell(ctx, bx + (eggs > 0 ? 2.5 : 0), by, 4, 2.6, -0.3, '#CC544B', '#4A1D19', 0.9);
+    ell(ctx, bx, by, 4.4, 2.9, -0.3, '#CC544B', '#4A1D19', 1);
   }
 }

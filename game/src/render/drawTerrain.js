@@ -1,6 +1,6 @@
-// Baked coastal island terrain: smooth ocean shelves, organic sand/turf, crags, ruined lighthouse, snow layer.
+// Baked coastal island terrain: smooth ocean shelves, organic sand/turf, crags, and seamless snow layer.
 
-import { circ, ell, glow, line, poly, rrect } from './shapes.js';
+import { circ, glow } from './shapes.js';
 
 function hash2d(x, y, s) {
   let h = (x * 374761393 + y * 668265263 + (s >>> 0) * 1442695041) | 0;
@@ -17,29 +17,6 @@ function nearLand(w, col, row, d) {
     if ((dx || dy) && (tileAt(w, col + dx, row + dy) === 'sand' || tileAt(w, col + dx, row + dy) === 'grass')) return true;
   }
   return false;
-}
-
-function drawLighthouseRuin(ctx, x, y) {
-  ctx.save(); ctx.translate(x, y);
-  // Long weathered stone shadow
-  ell(ctx, 18, 12, 34, 15, 0.22, 'rgba(8,16,20,0.42)');
-  // Crumbled circular masonry base & fallen stones
-  circ(ctx, 0, 4, 21, '#49545E', '#1E252B', 1.8);
-  circ(ctx, -1, 1, 17, '#64717D', '#283038', 1.5);
-  // Broken tower shaft leaning slightly with jagged masonry rim
-  poly(ctx, [[-13, 4], [-11, -24], [-4, -29], [2, -23], [8, -27], [12, -16], [13, 4]], '#75828E', '#252D35', 1.8);
-  // Weathered red-rust coastal stripe band around ruin tower
-  poly(ctx, [[-12, -8], [-11.5, -16], [11.5, -16], [12, -8]], '#8F493C');
-  // Dark arched keeper doorway & cracked window slit
-  rrect(ctx, -4.5, -3, 9, 10, 4, '#182026', '#2B353D', 1.2);
-  rrect(ctx, -2, -21, 4, 6, 1.5, '#1A242B');
-  // Creeping coastal moss ivy & tumbled rusted brass lantern cap beside ruin
-  circ(ctx, -10, -2, 4.5, '#3E6347'); circ(ctx, -7, 3, 4, '#4B7553');
-  ell(ctx, 21, 10, 8, 5, 0.4, '#6B5230', '#2E2110', 1.4);
-  line(ctx, 16, 8, 26, 12, '#C9A258', 1.4);
-  circ(ctx, -18, 12, 4.2, '#5C6873', '#232B32', 1.2);
-  circ(ctx, 14, -4, 3.5, '#535F6A', '#232B32', 1.2);
-  ctx.restore();
 }
 
 export function createTerrainCache(world, seed = 1) {
@@ -118,13 +95,6 @@ export function createTerrainCache(world, seed = 1) {
     }
   }
 
-  // Atmospheric coastal landmark: weathered stone lighthouse ruin perched on an outer headland
-  const sp = world.spawn || { x: w * 0.5, y: h * 0.5 };
-  const ruinSpot = (rpos.length ? rpos : sand)
-    .filter(([, , cx, cy]) => Math.hypot(cx - sp.x, cy - sp.y) > 190 && cx < sp.x + 80)
-    .sort((a, b) => Math.hypot(a[2] - sp.x, a[3] - sp.y) - Math.hypot(b[2] - sp.x, b[3] - sp.y))[0];
-  if (ruinSpot) drawLighthouseRuin(ctx, ruinSpot[2], ruinSpot[3]);
-
   const [snowCanvas, sctx] = make();
   layer(sctx, turf, '#E4F0F7', 0.72, 7, 8, 3);
   sctx.globalCompositeOperation = 'source-atop';
@@ -145,7 +115,7 @@ export function drawWorld(ctx, state, cache) {
   if (sc > 0.02 && cache.snowCanvas) {
     ctx.save(); ctx.globalAlpha = Math.min(0.76, sc * 0.72); ctx.drawImage(cache.snowCanvas, 0, 0); ctx.globalAlpha = 1;
     for (const l of state.lights || []) {
-      if (l.kind === 'campfire' || l.kind === 'lantern') glow(ctx, l.x, l.y, l.radius * 0.72, `rgba(86,104,72,${0.58 * sc})`, `rgba(86,104,72,${0.22 * sc})`, 'rgba(86,104,72,0)');
+      if (l.kind === 'campfire' || l.kind === 'lantern' || l.kind === 'lighthouse') glow(ctx, l.x, l.y, l.radius * 0.72, `rgba(86,104,72,${0.58 * sc})`, `rgba(86,104,72,${0.22 * sc})`, 'rgba(86,104,72,0)');
     }
     ctx.restore();
   }

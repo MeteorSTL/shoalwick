@@ -6,6 +6,7 @@ import { createLightingLayer, drawLightingAndFog, drawWeather } from './lighting
 import { drawCreatureEyesOverlay, drawCreatures, drawThreatIndicators } from './drawCreatures.js';
 import { drawChestPanel } from '../ui/chestPanel.js';
 import { drawCampLog } from '../ui/campLog.js';
+import { createMinimapCache, drawMinimap } from './minimap.js';
 import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
 import { createTerrainCache, drawWorld } from './drawTerrain.js';
 import { drawPlayer } from './drawKeeper.js';
@@ -14,9 +15,14 @@ import { drawHud } from './hud.js';
 import { openChest } from '../controls.js';
 import { drawBossRemains, drawFloatingTexts, drawParticles } from './particles.js';
 
-/** Per-run render caches: the baked terrain and the offscreen light map. */
+/** Per-run render caches: the baked terrain, minimap sea chart, and offscreen light map. */
 export function createSceneCache(state) {
-  return { terrain: createTerrainCache(state.world, state.seed), lighting: createLightingLayer(), seed: state.seed };
+  return {
+    terrain: createTerrainCache(state.world, state.seed),
+    minimap: createMinimapCache(state.world, state.seed),
+    lighting: createLightingLayer(),
+    seed: state.seed,
+  };
 }
 
 /**
@@ -57,4 +63,5 @@ export function drawScene(ctx, view, state, camera, cache, fx, controls, { hud =
   const chest = controls ? openChest(controls, state) : null;
   if (chest) drawChestPanel(ctx, view, chest);
   if (controls?.log && (!controls.craftOpen || controls.craftGroup)) drawCampLog(ctx, view, controls.log);
+  if (controls?.minimap !== false) drawMinimap(ctx, state, cache.minimap, width, height);
 }

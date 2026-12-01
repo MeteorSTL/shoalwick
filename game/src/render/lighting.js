@@ -1,5 +1,6 @@
 // Day/night ambient lighting, dual-pass warm hearth halos, rolling fog wall, and rain/snow/fog weather.
 
+import { LIGHTHOUSE } from '../config.js';
 import { worldToScreen } from './camera.js';
 import { circ, glow } from './shapes.js';
 
@@ -21,6 +22,8 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
   const amb = ambientFor(state.time);
   const t = state.time.elapsed;
   const dissolves = fx?.dissolves || [];
+  const dark = state.time.phase === 'dusk' || state.time.phase === 'night';
+  const beacons = (state.buildings || []).filter((b) => b.kind === 'lighthouse' && (b.active || (b.repaired && (dark || b.lit))));
   if (amb.wash > 0.005) {
     const g = ctx.createLinearGradient(0, 0, 0, vh);
     const c = state.time.phase === 'dusk' ? '224,108,56' : state.time.phase === 'dawn' ? '236,170,124' : '255,246,214';
@@ -38,8 +41,26 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
     glow(lctx, ps.x * sx, ps.y * sy, 48 * cam.zoom * sx, 'rgba(0,0,0,0.78)', 'rgba(0,0,0,0)');
     for (const l of state.lights) {
       const pos = worldToScreen(cam, l.x, l.y, vw, vh);
-      const fl = l.kind === 'lantern' ? 1 + Math.sin(t * 3.5 + (l.id || 1)) * 0.015 : 1 + Math.sin(t * 11 + (l.id || 1)) * 0.035 + Math.cos(t * 17) * 0.02;
+      const steady = l.kind === 'lantern' || l.kind === 'lighthouse';
+      const fl = steady ? 1 + Math.sin(t * 3.5 + (l.id || 1)) * 0.015 : 1 + Math.sin(t * 11 + (l.id || 1)) * 0.035 + Math.cos(t * 17) * 0.02;
       glow(lctx, pos.x * sx, pos.y * sy, l.radius * 1.18 * cam.zoom * sx * fl, 'rgba(0,0,0,1)', 'rgba(0,0,0,0.88)', 'rgba(0,0,0,0)');
+    }
+    // Restored lighthouse: carve safe circular beacon + twin rotating searchlight cones through darkness
+    for (const b of beacons) {
+      const base = worldToScreen(cam, b.x, b.y, vw, vh);
+      const top = worldToScreen(cam, b.x, b.y - 44, vw, vh);
+      const sr = (b.light || b.slowRadius || LIGHTHOUSE?.radius || 190) * 1.15 * cam.zoom * sx;
+      glow(lctx, base.x * sx, base.y * sy, sr, 'rgba(0,0,0,1)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,0)');
+      const ang = t * 0.72 + (b.id || 1);
+      const beamR = 290 * cam.zoom * sx;
+      for (const dir of [0, Math.PI]) {
+        const g = lctx.createRadialGradient(top.x * sx, top.y * sy, 4, top.x * sx, top.y * sy, beamR);
+        g.addColorStop(0, 'rgba(0,0,0,0.96)'); g.addColorStop(0.55, 'rgba(0,0,0,0.68)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = g;
+        lctx.beginPath(); lctx.moveTo(top.x * sx, top.y * sy);
+        lctx.arc(top.x * sx, top.y * sy, beamR, ang + dir - 0.22, ang + dir + 0.22);
+        lctx.closePath(); lctx.fill();
+      }
     }
     // Dying Wickeater furnace blasts open the night darkness across a huge 240px radius!
     for (const d of dissolves) {
@@ -48,6 +69,29 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
       glow(lctx, pos.x * sx, pos.y * sy, (210 + d.age * 45) * cam.zoom * sx, `rgba(0,0,0,${Math.min(1, fade * 1.3)})`, `rgba(0,0,0,${fade * 0.85})`, 'rgba(0,0,0,0)');
     }
     ctx.drawImage(layer.canvas, 0, 0, vw, vh);
+  }
+  if (beacons.length) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const b of beacons) {
+      const top = worldToScreen(cam, b.x, b.y - 44, vw, vh);
+      const ang = t * 0.72 + (b.id || 1);
+      const beamR = 290 * cam.zoom;
+      for (const dir of [0, Math.PI]) {
+        const g = ctx.createRadialGradient(top.x, top.y, 4, top.x, top.y, beamR);
+        g.addColorStop(0, 'rgba(255,248,196,0.36)'); g.addColorStop(0.45, 'rgba(255,212,110,0.18)'); g.addColorStop(1, 'rgba(240,174,64,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(top.x, top.y);
+        ctx.arc(top.x, top.y, beamR, ang + dir - 0.21, ang + dir + 0.21);
+        ctx.closePath(); ctx.fill();
+        const inner = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, beamR * 0.85);
+        inner.addColorStop(0, 'rgba(255,254,230,0.42)'); inner.addColorStop(0.5, 'rgba(255,232,146,0.14)'); inner.addColorStop(1, 'rgba(255,212,110,0)');
+        ctx.fillStyle = inner;
+        ctx.beginPath(); ctx.moveTo(top.x, top.y);
+        ctx.arc(top.x, top.y, beamR * 0.85, ang + dir - 0.08, ang + dir + 0.08);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
   }
   if (dissolves.length) {
     ctx.save(); ctx.globalCompositeOperation = 'screen';
@@ -66,11 +110,11 @@ export function drawLightingAndFog(ctx, state, cam, layer, vw, vh, fx = null) {
       ctx.save(); if (pass) ctx.globalCompositeOperation = 'screen';
       for (const l of state.lights) {
         const pos = worldToScreen(cam, l.x, l.y, vw, vh);
-        const lan = l.kind === 'lantern';
+        const lan = l.kind === 'lantern' || l.kind === 'lighthouse';
         const torch = l.kind === 'torch';
         const r = l.radius * (pass ? 0.85 : 1) * cam.zoom * (lan ? 1 : 1 + Math.sin(t * 12 + (l.id || 1)) * 0.03) * exp;
         // Keep handheld torch bloom gentle so it never washes out the keeper's yellow hat & coat
-        const a = (pass ? core : warm) * (torch ? 0.45 : 1);
+        const a = (pass ? core : warm) * (torch ? 0.45 : l.kind === 'lighthouse' ? 0.72 : 1);
         glow(ctx, pos.x, pos.y, r,
           lan ? `rgba(255,${pass ? 236 : 212},${pass ? 162 : 108},${a * 0.88})` : `rgba(255,${pass ? 184 : 164},${pass ? 72 : 56},${a})`,
           lan ? `rgba(242,166,58,${a * 0.38})` : `rgba(234,112,34,${a * 0.42})`,

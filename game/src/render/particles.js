@@ -145,6 +145,16 @@ export function ingestEvents(sys, state, cam = null) {
       case 'torch': burst(sys, p.x, p.y - 4, 8, '#FFC857', 14, 48, 2, 3.5, 0.28, 0.55, -35); addFloatingText(sys, p.x, p.y - 18, 'TORCH LIT', '#FFD479'); break;
       case 'craft': addFloatingText(sys, p.x, p.y - 18, `CRAFTED ${ITEMS[ev.item]?.label || ev.item}`, '#AEE8B5'); break;
       case 'capture': burst(sys, ev.x, ev.y, 10, '#FFE4A0', 20, 62, 2, 3.6, 0.25, 0.5); addFloatingText(sys, ev.x, ev.y - 16, 'PENNED!', '#AEE8B5', 0.72, state.time?.elapsed); break;
+      case 'repair': case 'lighthouseRepair':
+        burst(sys, ev.x ?? p.x, (ev.y ?? p.y) - 10, ev.repaired ? 24 : 10, ev.repaired ? '#FFE884' : '#8CF5EA', 24, ev.repaired ? 120 : 68, 2, 4.4, 0.35, ev.repaired ? 0.9 : 0.55, -18);
+        addFloatingText(sys, ev.x ?? p.x, (ev.y ?? p.y) - 24, ev.repaired ? 'LIGHTHOUSE RESTORED!' : `REPAIR +${ev.count || 1} ${ITEMS[ev.item]?.label || ''}`.trim(), ev.repaired ? '#FFE884' : '#9EF7EE');
+        if (ev.repaired && cam) addCameraShake(cam, 7);
+        break;
+      case 'lighthouseRepaired':
+        burst(sys, ev.x ?? p.x, (ev.y ?? p.y) - 14, 24, '#FFE884', 28, 128, 2.2, 4.8, 0.45, 0.95, -20);
+        addFloatingText(sys, ev.x ?? p.x, (ev.y ?? p.y) - 32, 'LIGHTHOUSE RESTORED!', '#FFE884');
+        if (cam) addCameraShake(cam, 7);
+        break;
       case 'actionFailed': if (ev.reason) addFloatingText(sys, p.x, p.y - 18, ev.reason, '#F09B8C'); break;
       default: break;
     }

@@ -90,6 +90,8 @@ const SFX = {
   build: [['t', 'triangle', 140, 78, 0.09, 0.24], ['t', 'triangle', 180, 96, 0.1, 0.2, 0.07]],
   craft: [['t', 'sine', 587, 587, 0.11, 0.15], ['t', 'sine', 740, 740, 0.12, 0.15, 0.06], ['t', 'sine', 880, 880, 0.2, 0.16, 0.12]],
   fuel: [['n', 'bandpass', 340, 1100, 1.3, 0.24, 0.22], ['t', 'triangle', 320, 520, 0.14, 0.12, 0.05]],
+  repair: [['t', 'triangle', 392, 587, 0.14, 0.18], ['t', 'sine', 784, 988, 0.18, 0.14, 0.06]],
+  lighthouseRepaired: [['t', 'sine', 392, 392, 0.3, 0.18], ['t', 'sine', 523, 523, 0.35, 0.18, 0.08], ['t', 'sine', 659, 784, 0.48, 0.2, 0.16]],
   cook: [['n', 'bandpass', 2100, 2100, 1.8, 0.18, 0.15], ['t', 'sine', 660, 880, 0.16, 0.14, 0.06]],
   eat: [['n', 'bandpass', 1500, 1500, 2, 0.05, 0.14], ['n', 'bandpass', 1300, 1300, 2, 0.05, 0.14, 0.08]],
   actionFailed: [['t', 'square', 190, 140, 0.09, 0.08]],
@@ -123,6 +125,8 @@ export function playEventSounds(audio, state) {
     } else if (ev.type === 'phase') {
       if (ev.phase === 'dusk' || ev.phase === 'night') tone(audio, 'sine', 220, 164, 0.45, 0.14);
       else if (ev.phase === 'dawn') tone(audio, 'sine', 440, 587, 0.35, 0.14);
+    } else if (ev.type === 'lighthouseRepair') {
+      playRecipe(audio, ev.repaired ? SFX.lighthouseRepaired : SFX.repair);
     } else if (ev.type === 'hit' && (ev.pierce || ev.lunge || ev.dashStrike)) {
       playRecipe(audio, SFX.pierce);
     } else if (SFX[ev.type]) playRecipe(audio, SFX[ev.type]);

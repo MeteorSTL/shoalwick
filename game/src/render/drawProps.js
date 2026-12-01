@@ -1,6 +1,6 @@
 // Coastal resources, baits, player structures (Campfire, Hut, Snare, Stake Bed, Chest, Pen), and previews.
 
-import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
+import { BUILDINGS, ITEMS, LIGHTHOUSE, VISUAL_TIMING, WALL } from '../config.js';
 import { chestHutAt } from '../systems/storage.js';
 import { tileAt } from '../world/terrain.js';
 import { drawPenOccupants } from './drawAnimals.js';
@@ -192,6 +192,64 @@ function drawCampfire(ctx, b, t) {
   if (fr > 0 && fr < 0.35) miniBar(ctx, b.x, b.y - 24, 28, fr, '#FF9E2C');
 }
 
+function collectWallLinks(state) {
+  const segs = state.wallSegments || state.walls;
+  const byId = new Map();
+  for (const b of state.buildings || []) byId.set(b.id, b);
+  if (Array.isArray(segs)) {
+    return segs.map((s) => {
+      const a = byId.get(s.aId ?? s.a ?? s.fromId ?? s.from);
+      const b = byId.get(s.bId ?? s.b ?? s.toId ?? s.to);
+      const x1 = s.x1 ?? a?.x; const y1 = s.y1 ?? a?.y;
+      const x2 = s.x2 ?? b?.x; const y2 = s.y2 ?? b?.y;
+      if (!Number.isFinite(x1) || !Number.isFinite(x2)) return null;
+      const hpRatio = s.maxHealth > 0 ? Math.max(0, Math.min(1, s.health / s.maxHealth)) : 1;
+      return { x1, y1, x2, y2, hpRatio, hitTimer: s.hitTimer || 0 };
+    }).filter(Boolean);
+  }
+  const walls = (state.buildings || []).filter((b) => b.kind === 'palisade' || b.kind === 'gate');
+  const reach = (WALL?.linkReach || 72) + 2;
+  const out = [];
+  for (let i = 0; i < walls.length; i += 1) {
+    const a = walls[i];
+    for (let j = i + 1; j < walls.length; j += 1) {
+      const b = walls[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 4 && d <= reach) out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, hpRatio: 1, hitTimer: 0 });
+    }
+  }
+  return out;
+}
+
+function drawWallSegment(ctx, seg) {
+  const { x1, y1, x2, y2, hpRatio, hitTimer } = seg;
+  const dx = x2 - x1; const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 6) return;
+  const maxH = VISUAL_TIMING.hit || 0.18;
+  const hit = hitTimer > 0 ? hitTimer / maxH : 0;
+  ctx.save(); ctx.lineCap = 'round';
+  if (hit > 0) ctx.translate(Math.sin(hit * Math.PI * 5) * 2 * hit, 0);
+  // Continuous ground shadow & sturdy twin cross-beams joining the posts
+  line(ctx, x1, y1 + 8, x2, y2 + 8, 'rgba(10,16,14,0.34)', 9);
+  line(ctx, x1, y1 + 1, x2, y2 + 1, '#382414', 8);
+  line(ctx, x1, y1 + 1, x2, y2 + 1, '#6E4D30', 5);
+  // Upright sharpened driftwood stakes spaced evenly along the wall span
+  const count = Math.max(1, Math.floor((len - 4) / 10));
+  for (let i = 1; i <= count; i += 1) {
+    const u = i / (count + 1);
+    const sx = x1 + dx * u; const sy = y1 + dy * u;
+    poly(ctx, [[sx - 4, sy + 8], [sx - 4, sy - 6], [sx, sy - 12.5], [sx + 4, sy - 6], [sx + 4, sy + 8]],
+      i % 2 ? '#87603E' : '#745132', '#382414', 1.3);
+    poly(ctx, [[sx - 2, sy - 6], [sx, sy - 11.2], [sx + 1, sy - 6]], '#C9A47C');
+  }
+  line(ctx, x1, y1 - 1, x2, y2 - 1, '#CDB384', 1.9);
+  line(ctx, x1, y1 + 4.5, x2, y2 + 4.5, '#CDB384', 1.9);
+  if (hit > 0) line(ctx, x1, y1, x2, y2, `rgba(255,232,214,${0.48 * hit})`, 10);
+  ctx.restore();
+  if (hpRatio < 0.999) miniBar(ctx, (x1 + x2) * 0.5, (y1 + y2) * 0.5 - 19, 26, hpRatio, '#E66B4C');
+}
+
 function drawPalisade(ctx, b) {
   ctx.save(); ctx.translate(b.x, b.y);
   ell(ctx, 2, 8, 17, 7, 0, 'rgba(10,16,14,0.38)');
@@ -203,6 +261,164 @@ function drawPalisade(ctx, b) {
   line(ctx, -14, -1, 14, -1, '#CDB384', 2); line(ctx, -14, 5, 14, 5, '#CDB384', 2);
   ctx.restore();
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 21, 30, b.health / b.maxHealth, '#E66B4C');
+}
+
+function drawGate(ctx, b, _, state) {
+  // Align gate smoothly with linked wall spans or neighboring posts
+  let ang = 0; let found = false;
+  for (const w of state?.walls || []) {
+    if (w.aId === b.id || w.bId === b.id) {
+      ang = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+      if (ang > Math.PI * 0.5 || ang < -Math.PI * 0.5) ang += Math.PI;
+      found = true; break;
+    }
+  }
+  if (!found) {
+    const reach = (WALL?.linkReach || 72) + 2;
+    for (const o of state?.buildings || []) {
+      if (o.id === b.id || (o.kind !== 'palisade' && o.kind !== 'gate')) continue;
+      const d = Math.hypot(o.x - b.x, o.y - b.y);
+      if (d > 6 && d <= reach) {
+        ang = Math.atan2(o.y - b.y, o.x - b.x);
+        if (ang > Math.PI * 0.5 || ang < -Math.PI * 0.5) ang += Math.PI;
+        break;
+      }
+    }
+  }
+  const near = state?.player && Math.hypot(state.player.x - b.x, state.player.y - b.y) < (b.radius || 21) + 26;
+  const open = Boolean(b.open || near);
+  ctx.save(); ctx.translate(b.x, b.y);
+  ell(ctx, 0, 7, 23, 9, ang * 0.35, 'rgba(10,16,14,0.34)');
+  ctx.save(); ctx.rotate(ang);
+  // Warm stone-and-plank pass-through threshold mat meeting wall jambs cleanly
+  rrect(ctx, -19, -6.5, 38, 13, 3, '#6D5D49', '#2E2216', 1.2);
+  line(ctx, -14, -3, 14, -3, '#8D7B63', 1.3); line(ctx, -14, 3, 14, 3, '#8D7B63', 1.3);
+  // Hinged cross-braced wooden gate leaf (swings open smoothly as the keeper walks through!)
+  ctx.save();
+  ctx.translate(-15, 0);
+  if (open) ctx.rotate(-1.08);
+  rrect(ctx, 0, -4.8, 30, 9.6, 2, '#9A7248', '#332010', 1.5);
+  line(ctx, 2.5, -2.6, 27.5, 2.6, '#6B4828', 2.2);
+  line(ctx, 2.5, 2.6, 27.5, -2.6, '#6B4828', 2.2);
+  // Brass strap hinges & central latch bar
+  rrect(ctx, 0.5, -3.6, 6.5, 2.4, 1, '#E6C27A');
+  rrect(ctx, 0.5, 1.2, 6.5, 2.4, 1, '#E6C27A');
+  circ(ctx, 26, 0, 2.1, open ? '#96F0A6' : '#FFD375', '#3B280D', 1);
+  ctx.restore();
+  // Heavy twin gatehouse posts with brass finial caps at ±18px (flush with wall jambs!)
+  for (const px of [-18, 18]) {
+    rrect(ctx, px - 4.6, -8.5, 9.2, 15, 2.5, '#694628', '#26170A', 1.5);
+    circ(ctx, px, -5.8, 3.2, '#E0B866', '#4A3110', 1.2);
+  }
+  ctx.restore();
+  ctx.restore();
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 23, 32, b.health / b.maxHealth, '#E66B4C');
+}
+
+function lighthouseProgress(b) {
+  if (b.repaired) return 1;
+  const r = b.repair;
+  if (typeof r === 'number') return Math.max(0, Math.min(1, r > 1 ? r / 12 : r));
+  if (!r || typeof r !== 'object') return 0;
+  if (typeof r.progress === 'number') return Math.max(0, Math.min(1, r.progress));
+  if (typeof r.done === 'number' && typeof r.total === 'number' && r.total > 0) return Math.max(0, Math.min(1, r.done / r.total));
+  const req = r.required || r.need || { mistglass: 2, stone: 4, wood: 6 };
+  const keys = ['mistglass', 'stone', 'wood'];
+  const total = keys.reduce((s, k) => s + (req[k] || 0), 0) || 12;
+  if (r.remaining && typeof r.remaining === 'object') {
+    const rem = keys.reduce((s, k) => s + Math.max(0, r.remaining[k] || 0), 0);
+    return Math.max(0, Math.min(1, 1 - rem / total));
+  }
+  const src = r.added || r.paid || r.delivered || r;
+  const done = keys.reduce((s, k) => s + Math.min(req[k] || 0, Math.max(0, src[k] || 0)), 0);
+  return Math.max(0, Math.min(1, done / total));
+}
+
+function drawLighthouse(ctx, b, t, state) {
+  const prog = lighthouseProgress(b);
+  const dark = state?.time?.phase === 'dusk' || state?.time?.phase === 'night';
+  const lit = Boolean(b.active || (b.repaired && (dark || b.lit)));
+  ctx.save(); ctx.translate(b.x, b.y);
+
+  // Pale-cyan monster-slowing ground aura when repaired and lit at dusk/night
+  if (lit) {
+    const sr = b.slowRadius || b.light || LIGHTHOUSE?.radius || 190;
+    const pulse = 0.88 + Math.sin(t * 2.4) * 0.12;
+    glow(ctx, 0, 0, sr, `rgba(126,240,234,${0.14 * pulse})`, `rgba(82,210,218,${0.08 * pulse})`, 'rgba(64,180,196,0)');
+    ctx.save();
+    ctx.rotate(t * 0.08);
+    ctx.setLineDash([12, 9]);
+    circ(ctx, 0, 0, sr, null, `rgba(148,246,240,${0.44 * pulse})`, 2.1);
+    ctx.setLineDash([]);
+    circ(ctx, 0, 0, sr * 0.72, null, 'rgba(126,232,226,0.16)', 1.2);
+    ctx.restore();
+  }
+
+  // Long weathered coastal tower shadow
+  ell(ctx, 20, 12, b.repaired ? 38 : 34, 15, 0.22, 'rgba(8,16,20,0.42)');
+
+  if (b.repaired) {
+    // State 3: Restored coastal lighthouse with whitewashed masonry, crimson bands, lantern gallery & cupola
+    circ(ctx, 0, 5, 22, '#586470', '#1D242B', 1.8);
+    circ(ctx, 0, 2, 18, '#778592', '#262F38', 1.4);
+    poly(ctx, [[-14, 4], [-10.5, -36], [10.5, -36], [14, 4]], '#E4ECF0', '#1E2730', 1.9);
+    poly(ctx, [[1, 4], [1, -36], [10.5, -36], [14, 4]], 'rgba(130,152,168,0.34)');
+    // Bold crimson maritime stripe bands
+    poly(ctx, [[-12.6, -7], [-11.8, -16], [11.8, -16], [12.6, -7]], '#B8392E');
+    poly(ctx, [[-11.2, -24], [-10.7, -31], [10.7, -31], [11.2, -24]], '#B8392E');
+    // Arched oak keeper door & porthole window
+    rrect(ctx, -4.5, -3.5, 9, 10.5, 4, '#2C1D11', '#D4A852', 1.3);
+    circ(ctx, 2, 2, 1.1, '#FFE294');
+    circ(ctx, 0, -20, 3.2, lit ? '#FFE48A' : '#263844', '#C49A4E', 1.3);
+    // Brass lantern gallery balcony & glass Fresnel lantern room
+    rrect(ctx, -13.5, -38.5, 27, 4.5, 2, '#B88B4A', '#3B280E', 1.4);
+    rrect(ctx, -9, -50, 18, 12, 2.5, lit ? '#FFF5B8' : '#8EB5C2', '#B88B4A', 1.6);
+    line(ctx, -3, -50, -3, -38, '#7A5928', 1.2); line(ctx, 3, -50, 3, -38, '#7A5928', 1.2);
+    if (lit) {
+      glow(ctx, 0, -44, 28, 'rgba(255,250,204,0.95)', 'rgba(255,204,88,0.5)', 'rgba(255,176,56,0)');
+      circ(ctx, 0, -44, 4.2, '#FFFFFF');
+    }
+    // Verdigris copper-brass cupola dome & finial
+    poly(ctx, [[-11, -50], [-6.5, -56.5], [0, -59], [6.5, -56.5], [11, -50]], '#488276', '#1A302B', 1.5);
+    line(ctx, 0, -59, 0, -64, '#E8C272', 1.8);
+    circ(ctx, 0, -64.5, 1.8, '#FFE894');
+  } else if (prog > 0.001) {
+    // State 2: Under repair — rebuilt stone core, lashed timber scaffolding, partial lantern frame
+    const topY = -28 - prog * 12;
+    circ(ctx, 0, 4, 21, '#505C68', '#1E252B', 1.8);
+    circ(ctx, -0.5, 1, 17, '#6D7A87', '#283038', 1.4);
+    poly(ctx, [[-13.5, 4], [-11, topY], [11, topY], [13.5, 4]], '#8C9AA6', '#242D36', 1.8);
+    poly(ctx, [[-12.2, -8], [-11.6, -16], [11.6, -16], [12.2, -8]], '#A3453A');
+    rrect(ctx, -4.5, -3, 9, 10, 4, '#211B16', '#3B3026', 1.2);
+    // Partial mistglass lantern frame emerging at top once > 25% repaired
+    if (prog >= 0.2) {
+      rrect(ctx, -8.5, topY - 9, 17, 9, 2, prog > 0.55 ? 'rgba(132,238,230,0.68)' : 'rgba(90,140,152,0.45)', '#B88B4A', 1.4);
+    }
+    // Lashed timber scaffolding poles & planks around the tower
+    line(ctx, -16, 7, -15, topY - 4, '#7D5836', 2.8);
+    line(ctx, 16, 7, 15, topY - 4, '#7D5836', 2.8);
+    line(ctx, -17, -6, 17, -6, '#A67C4E', 3);
+    line(ctx, -16, topY + 6, 16, topY + 6, '#A67C4E', 2.6);
+    line(ctx, -15, 5, 15, -6, '#6E4B2B', 1.6);
+    // Stacked driftwood & stone repair supplies beside base
+    rrect(ctx, 14, 4, 11, 5, 2, '#8A6746', '#382414', 1.1);
+    circ(ctx, -17, 10, 4.2, '#6A7785', '#232B32', 1.2);
+  } else {
+    // State 1: Ruined headland lighthouse (crumbled masonry, creeping moss, fallen brass cap)
+    circ(ctx, 0, 4, 21, '#49545E', '#1E252B', 1.8);
+    circ(ctx, -1, 1, 17, '#64717D', '#283038', 1.5);
+    poly(ctx, [[-13, 4], [-11, -24], [-4, -29], [2, -23], [8, -27], [12, -16], [13, 4]], '#75828E', '#252D35', 1.8);
+    poly(ctx, [[-12, -8], [-11.5, -16], [11.5, -16], [12, -8]], '#8F493C');
+    rrect(ctx, -4.5, -3, 9, 10, 4, '#182026', '#2B353D', 1.2);
+    rrect(ctx, -2, -21, 4, 6, 1.5, '#1A242B');
+    circ(ctx, -10, -2, 4.5, '#3E6347'); circ(ctx, -7, 3, 4, '#4B7553');
+    ell(ctx, 21, 10, 8, 5, 0.4, '#6B5230', '#2E2110', 1.4);
+    line(ctx, 16, 8, 26, 12, '#C9A258', 1.4);
+    circ(ctx, -18, 12, 4.2, '#5C6873', '#232B32', 1.2);
+    circ(ctx, 14, -4, 3.5, '#535F6A', '#232B32', 1.2);
+  }
+  ctx.restore();
+  if (!b.repaired && prog > 0.001) miniBar(ctx, b.x, b.y - 54, 42, prog, '#72E6DC');
 }
 
 function drawLanternPost(ctx, b, t) {
@@ -287,27 +503,34 @@ function drawChest(ctx, b) {
 
 function drawPen(ctx, b, t) {
   const r = b.radius || 34; const ry = Math.round(r * 0.74);
+  const sc = r / 34;
   ctx.save(); ctx.translate(b.x, b.y);
   rrect(ctx, -r - 2, -ry - 2, r * 2 + 4, ry * 2 + 4, 8, 'rgba(14,18,16,0.32)');
   rrect(ctx, -r + 2, -ry + 2, r * 2 - 4, ry * 2 - 4, 6, '#6E583D');
-  ell(ctx, -6, 3, r * 0.62, ry * 0.52, -0.1, 'rgba(186,158,92,0.52)');
+  ell(ctx, -5 * sc, 3 * sc, r * 0.66, ry * 0.56, -0.1, 'rgba(186,158,92,0.52)');
   ctx.lineCap = 'round';
-  for (const [x1, y1, x2, y2] of [[-18, -7, -9, -4], [8, -10, 17, -7], [-14, 9, -4, 12], [6, 7, 15, 4]]) line(ctx, x1, y1, x2, y2, '#D9C07C', 1.7);
-  rrect(ctx, -r + 7, -ry + 6, 15, 7, 2, '#573B22', '#26170A', 1.2);
-  ctx.fillStyle = '#D9BD73'; ctx.fillRect(-r + 9, -ry + 8, 11, 3);
-  rrect(ctx, -r, -ry + 3, r * 2, ry * 2 - 2, 6, null, '#3D2714', 4.6);
-  rrect(ctx, -r, -ry, r * 2, ry * 2, 6, null, '#9A7248', 3.4);
-  for (const [px, py] of [[-r, -ry], [0, -ry], [r, -ry], [-r, 0], [r, 0], [-r, ry], [-10, ry], [10, ry], [r, ry]]) {
+  for (const [x1, y1, x2, y2] of [[-18, -7, -9, -4], [8, -10, 17, -7], [-14, 9, -4, 12], [6, 7, 15, 4], [-3, -14, 7, -12], [-22, 2, -13, 5]]) {
+    line(ctx, x1 * sc, y1 * sc, x2 * sc, y2 * sc, '#D9C07C', 1.7);
+  }
+  rrect(ctx, -r + 8, -ry + 6, Math.round(16 * Math.min(1.3, sc)), 8, 2, '#573B22', '#26170A', 1.2);
+  ctx.fillStyle = '#D9BD73'; ctx.fillRect(-r + 10, -ry + 8, Math.round(12 * Math.min(1.3, sc)), 3.5);
+  rrect(ctx, -r, -ry + 3, r * 2, ry * 2 - 2, 6, null, '#3D2714', 4.8);
+  rrect(ctx, -r, -ry, r * 2, ry * 2, 6, null, '#9A7248', 3.5);
+  const posts = r >= 44
+    ? [[-r, -ry], [-r * 0.38, -ry], [r * 0.38, -ry], [r, -ry], [-r, -ry * 0.25], [-r, ry * 0.35], [r, -ry * 0.25], [r, ry * 0.35], [-r, ry], [-r * 0.45, ry], [-11, ry], [11, ry], [r * 0.45, ry], [r, ry]]
+    : [[-r, -ry], [0, -ry], [r, -ry], [-r, 0], [r, 0], [-r, ry], [-10, ry], [10, ry], [r, ry]];
+  for (const [px, py] of posts) {
     rrect(ctx, px - 3.6, py - 5, 7.2, 9.5, 2, '#694628', '#26170A', 1.4);
     circ(ctx, px, py - 4, 2.3, '#CFAF82');
   }
   ctx.restore();
   drawPenOccupants(ctx, b, t);
-  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - ry - 10, 38, b.health / b.maxHealth, '#E66B4C');
+  if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - ry - 10, 42, b.health / b.maxHealth, '#E66B4C');
 }
 
 const BUILD_DRAW = {
-  campfire: drawCampfire, palisade: drawPalisade, lantern: drawLanternPost, dryingRack: drawDryingRack,
+  campfire: drawCampfire, palisade: drawPalisade, gate: drawGate, lighthouse: drawLighthouse,
+  lantern: drawLanternPost, dryingRack: drawDryingRack,
   hut: (ctx, b, _, st) => drawHut(ctx, b, st), snare: drawSnare, stakeBed: drawStakeBed,
   chest: (ctx, b, _, st) => drawChest(ctx, b, st), pen: drawPen,
 };
@@ -329,6 +552,8 @@ function drawThrownSpears(ctx, state) {
 export function drawBuildings(ctx, state) {
   const t = state.time.elapsed;
   const maxH = VISUAL_TIMING.hit || 0.18;
+  // Connected palisade & gate wall spans drawn beneath posts so joints cap cleanly
+  for (const seg of collectWallLinks(state)) drawWallSegment(ctx, seg);
   for (const b of state.buildings) {
     const hit = (b.hitTimer || 0) > 0 ? b.hitTimer / maxH : 0;
     if (hit > 0) { ctx.save(); ctx.translate(Math.sin(hit * Math.PI * 5) * 2.5 * hit, 0); }
@@ -344,6 +569,15 @@ export function drawBuildPreview(ctx, state, preview) {
   const { x, y, valid } = preview;
   ctx.save();
   if (spec.light) { ctx.setLineDash([7, 6]); circ(ctx, x, y, spec.light, null, valid ? 'rgba(255,218,122,0.58)' : 'rgba(242,109,99,0.45)', 1.8); ctx.setLineDash([]); }
+  if (preview.kind === 'palisade' || preview.kind === 'gate') {
+    const reach = WALL?.linkReach || 72;
+    ctx.setLineDash([5, 4]);
+    for (const w of state.buildings || []) {
+      if (w.kind !== 'palisade' && w.kind !== 'gate') continue;
+      if (Math.hypot(w.x - x, w.y - y) <= reach) line(ctx, x, y, w.x, w.y, valid ? 'rgba(240,204,116,0.82)' : 'rgba(242,109,99,0.5)', 2.4);
+    }
+    ctx.setLineDash([]);
+  }
   // Show attachment rings & dashed link ONLY during chest build preview (never after built)
   if (preview.kind === 'chest') {
     ctx.setLineDash([6, 5]);
