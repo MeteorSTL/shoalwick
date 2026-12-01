@@ -87,7 +87,7 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 
 | Feature | Simulation contract |
 | --- | --- |
-| Directional strike | `{type:'strike', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space uses the cooldown. The nearest target in the arc takes the hit. `COMBAT.strikes` defines base reach and damage: 45 px and 12 HP unarmed, 120 px and 30 HP with Spear, 145 px and 46 HP with Glass Spear. `player.swingAngle` persists for `swingTimer`. The existing `attack` action is accepted as an alias. |
+| Directional strike | `{type:'strike', x, y}` aims a swing toward the cursor in world coordinates. Swinging into empty space uses the cooldown. The nearest target inside the strike shape takes the hit. `COMBAT.strikes` defines damage and reach (see Wave F). `player.swingAngle` persists for `swingTimer`. The existing `attack` action is accepted as an alias. |
 | Glass Spear | Recipe and item key `glassSpear`. The Tools & Supplies recipe consumes two Driftwood and two Mistglass. It shares the regular spear's arc and cooldown. Both `player.swingKind` and `swing.kind` are `glassSpear` during its strike. |
 | Driftwood Hut | Recipe `hut` yields `hutKit`. The keeper walks through the hut footprint and receives warmth and precipitation shelter in its inner area. `player.shelterId` is the hut ID inside that area, or `null`. Creatures collide with huts, and Lurkers can batter them. |
 | Snow | `weather.kind` may be `snow`. `weather.intensity` is the snowfall weight and `weather.snowCover` accumulates and melts from 0–1. `weatherKindForDay(seed,day)` in `world/weather.js` previews a day's weather for screenshot staging. |
@@ -138,10 +138,19 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 
 | Feature | Simulation contract |
 | --- | --- |
-| Spear strikes | A click within 22.5° of the keeper's facing before the strike uses the triangular `thrust`. Other spear attacks use a shorter curved `slash`; empty hands use `punch`. `player.swingStyle` and `swing.style` identify the motion. A `swing` also includes `reach` and either `width` (triangle base half-width) or `arc` (half-angle), plus the existing `pierce` flag. A forward thrust can consume the dash-pierce window. |
+| Spear strikes | A click within 22.5° of the keeper's facing before the strike uses the triangular `thrust`. Other spear attacks use a shorter curved `slash`; empty hands use `punch`. `player.swingStyle` and `swing.style` identify the motion. Use `swing.reach` for the displayed strike length and `width` (triangle base half-width) or `arc` (half-angle) for the shape. A forward thrust can consume the dash-pierce window and sets `pierce:true`. |
 | Knockback | A surviving, unrestrained target eases out along the strike direction for 0.2 seconds. The first movement is the step after the hit. `knockbackTimer` is time remaining. The target yields its usual movement during knockback and collides with terrain and buildings. |
 | Night rest | Free wildlife uses `aiState:'sleep'` at full night until dawn. A nearby lure or recent hit wakes it. A hut's inner radius is `BUILDINGS.hut.shelterRadius`. Resting at night there restores health faster when there are no nearby foes and the usual warmth and hunger conditions hold. |
 | Shared supplies | `BUILDINGS.hut.storageRadius` is the 110 px radius for material use. `craftHut(state)` in `systems/crafting.js` finds the closest eligible hut. `canCraft(inventory,recipe,storage?)` can include those slots. Crafting preferentially consumes hotbar materials, then hut stock, and puts the result in the hotbar. Failed recipes preserve both stores. |
 | Auto-stoke | `hut.autoFuel` defaults to `false`. `{type:'toggleAutoFuel',id}` emits `autoFuel {id,enabled}`. A light with eight seconds of fuel left or less uses one stored wood from the nearest enabled, stocked hut within its storage radius. Standard `fuel` adds `automatic:true` and `hutId` for effect code. |
 
-`RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.
+Strike reach in world pixels before accounting for the target's collision radius:
+
+| Weapon | Thrust | Slash | Dash pierce |
+| --- | ---: | ---: | ---: |
+| Spear | 64 | 55 | 146 |
+| Glass Spear | 76 | 65 | 171 |
+
+Unarmed reach is 45 px. The strike consumes the same cooldown even when it misses.
+
+`RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike`, `throw` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.

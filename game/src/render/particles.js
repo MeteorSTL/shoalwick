@@ -16,8 +16,8 @@ export function addFloatingText(sys, x, y, text, color = '#FFE5A0') {
   sys.popups.push({ x, y, text, color, age: 0, life: 1.05 });
 }
 
-export function addSlashArc(sys, x, y, angle, radius = 34, color = '#EEF7FA', style = 'arc', arc = 0.65) {
-  const life = style === 'pierce' ? 0.44 : style === 'thrust' ? 0.22 : style === 'punch' ? 0.14 : 0.18;
+export function addSlashArc(sys, x, y, angle, radius = 34, color = '#F5ECDC', style = 'arc', arc = 0.65) {
+  const life = style === 'pierce' ? 0.44 : style === 'punch' ? 0.16 : 0.2;
   sys.slashes.push({ x, y, angle, radius, color, style, arc, age: 0, life });
 }
 
@@ -41,19 +41,20 @@ export function ingestEvents(sys, state, cam = null) {
         const a = Number.isFinite(ev.angle) ? ev.angle : Math.atan2(p.facingY || 0, p.facingX || 1);
         const pierce = Boolean(ev.pierce);
         if (ev.kind === 'unarmed' && !pierce) {
-          // Unarmed: short curved arc slash right in front of the fist
-          addSlashArc(sys, p.x + Math.cos(a) * 12, p.y + Math.sin(a) * 12, a, 18, '#F5E8CE', 'punch');
-          burst(sys, p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 4, '#F5E8CE', 18, 46, 1.5, 2.8, 0.12, 0.22);
+          // Unarmed: short curved arc slash matching unarmed reach
+          const r = Number.isFinite(ev.reach) ? Math.max(20, ev.reach * 0.62) : 24;
+          addSlashArc(sys, p.x, p.y, a, r, '#F5ECDC', 'punch', ev.arc || 0.62);
+          burst(sys, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 4, '#F5ECDC', 18, 46, 1.5, 2.8, 0.12, 0.22);
         } else if (ev.style === 'slash') {
-          const color = ev.kind === 'glassSpear' ? '#8CF5EA' : '#EDF8FC';
-          addSlashArc(sys, ev.x, ev.y, a, ev.reach, color, 'arc', ev.arc);
+          const color = ev.kind === 'glassSpear' ? '#B8F5EE' : '#F5ECDC';
+          const r = Number.isFinite(ev.reach) ? ev.reach : (ev.kind === 'glassSpear' ? 65 : 55);
+          addSlashArc(sys, ev.x ?? p.x, ev.y ?? p.y, a, r, color, 'arc', ev.arc || 0.65);
         } else {
-          // Spear / Glass Spear: directional triangular thrust (huge long-lasting cone on dash-pierce!)
+          // Spear / Glass Spear: directional triangular thrust matching exact swing.reach
           const glass = ev.kind === 'glassSpear';
-          const reach = Number.isFinite(ev.reach) ? ev.reach : (glass ? 145 : 120);
-          const len = reach;
-          const col = pierce ? (glass ? '#A8FFF6' : '#FFE47A') : (glass ? '#8CF5EA' : '#EDF8FC');
-          addSlashArc(sys, p.x, p.y, a, len, col, pierce ? 'pierce' : 'thrust');
+          const reach = Number.isFinite(ev.reach) ? ev.reach : (pierce ? (glass ? 153 : 128) : (glass ? 76 : 64));
+          const col = pierce ? (glass ? '#A8FFF6' : '#FFE47A') : (glass ? '#B8F5EE' : '#F5ECDC');
+          addSlashArc(sys, ev.x ?? p.x, ev.y ?? p.y, a, reach, col, pierce ? 'pierce' : 'thrust');
           if (pierce) {
             for (let i = 0; i < 12; i += 1) {
               const sp = 75 + rand(sys) * 125;
@@ -207,22 +208,28 @@ function drawStrikeShape(ctx, s) {
     ctx.beginPath(); ctx.arc(len * 0.55, 0, 12 + t * 26, -0.88, 0.88); ctx.stroke();
     ctx.beginPath(); ctx.arc(len * 0.82, 0, 8 + t * 22, -0.72, 0.72); ctx.stroke();
   } else if (s.style === 'thrust') {
-    // Clean directional triangular spear thrust cone
+    // Soft glowing directional triangular spear thrust (legible at night, subtler than dash-pierce)
     ctx.translate(s.x, s.y); ctx.rotate(s.angle);
-    const w = 9 * (1 - t * 0.4);
-    ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, (1 - t) * 0.34);
+    const w = 7.5 * (1 - t * 0.35);
+    ctx.shadowColor = s.color; ctx.shadowBlur = 7;
+    ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, (1 - t) * 0.28);
     ctx.beginPath(); ctx.moveTo(12, -w); ctx.lineTo(s.radius, 0); ctx.lineTo(12, w); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
-    ctx.lineWidth = 2.4 * (1 - t * 0.4);
-    ctx.beginPath(); ctx.moveTo(14, -w * 0.75); ctx.lineTo(s.radius, 0); ctx.lineTo(14, w * 0.75); ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(s.radius * 0.94, 0); ctx.stroke();
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.72);
+    ctx.lineWidth = 2.1 * (1 - t * 0.35);
+    ctx.beginPath(); ctx.moveTo(14, -w * 0.72); ctx.lineTo(s.radius, 0); ctx.lineTo(14, w * 0.72); ctx.stroke();
+    ctx.strokeStyle = '#FFFDF5'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(s.radius * 0.96, 0); ctx.stroke();
   } else if (s.style === 'punch') {
-    // Compact unarmed curved arc slash
-    ctx.lineWidth = 3.2 * (1 - t * 0.5);
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 5, s.angle - 0.62, s.angle + 0.62); ctx.stroke();
+    // Compact unarmed curved arc slash (soft glow at night)
+    ctx.shadowColor = s.color; ctx.shadowBlur = 6;
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.7);
+    ctx.lineWidth = 2.8 * (1 - t * 0.45);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius + t * 3, s.angle - s.arc, s.angle + s.arc); ctx.stroke();
   } else {
-    ctx.lineWidth = 4 * (1 - t * 0.5);
+    // Diagonal spear arc slash (soft warm-white glow at night, exact swing.reach radius)
+    ctx.shadowColor = s.color; ctx.shadowBlur = 7;
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.68);
+    ctx.lineWidth = 3.2 * (1 - t * 0.45);
     ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, s.angle - s.arc, s.angle + s.arc); ctx.stroke();
   }
   ctx.restore();
@@ -235,7 +242,6 @@ export function drawParticles(ctx, sys) {
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.6, p.kind === 'smoke' ? p.size * (1 + t * 0.9) : p.size * (1 - t * 0.4)), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  for (const s of sys.slashes) if (s.style !== 'pierce') drawStrikeShape(ctx, s);
 }
 
 // Fracturing Wickeater body drawn BEFORE drawPlayer so the keeper is never hidden behind it!
@@ -314,9 +320,9 @@ function drawBossHalo(ctx, d) {
 }
 
 export function drawFloatingTexts(ctx, sys) {
-  // Draw outer golden boss halos & blazing dash-pierce lances ABOVE night darkness!
+  // Draw outer golden boss halos & ALL strike effects ABOVE night darkness so attacks stay legible at night!
   for (const d of sys.dissolves) drawBossHalo(ctx, d);
-  for (const s of sys.slashes) if (s.style === 'pierce') drawStrikeShape(ctx, s);
+  for (const s of sys.slashes) drawStrikeShape(ctx, s);
   if (!sys.popups.length) return;
   ctx.save(); ctx.font = 'bold 11px "Trebuchet MS", "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pop of sys.popups) {

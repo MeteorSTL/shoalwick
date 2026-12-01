@@ -19,7 +19,8 @@ export function attackDirection(state, x, y) {
   const thrust = kind !== 'unarmed' && aimX * player.facingX + aimY * player.facingY >= COMBAT.thrustFacing;
   const style = thrust ? 'thrust' : kind === 'unarmed' ? 'punch' : 'slash';
   const piercing = thrust && player.pierceWindow > 0;
-  const reach = (thrust ? spec.reach : spec.slashReach ?? spec.reach) + (piercing ? COMBAT.pierce.reachBonus : 0);
+  const baseReach = thrust ? spec.reach : spec.slashReach ?? spec.reach;
+  const reach = piercing ? spec.pierceReach : baseReach;
   const width = thrust ? spec.width + (piercing ? COMBAT.pierce.widthBonus : 0) : undefined;
   const arc = thrust ? undefined : spec.arc;
   const cosine = Math.cos(spec.arc);

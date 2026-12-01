@@ -122,14 +122,14 @@ export const CREATURES = {
 export const COMBAT = {
   strikes: {
     unarmed: { reach: 45, arc: Math.PI * 0.29, damage: 12 },
-    spear: { reach: 128, slashReach: 100, arc: Math.PI * 0.29, width: 32, damage: 30, throwDamage: 34 },
-    glassSpear: { reach: 153, slashReach: 120, arc: Math.PI * 0.29, width: 35, damage: 46, throwDamage: 50 },
+    spear: { reach: 64, slashReach: 55, pierceReach: 146, arc: Math.PI * 0.29, width: 32, damage: 30, throwDamage: 34 },
+    glassSpear: { reach: 76, slashReach: 65, pierceReach: 171, arc: Math.PI * 0.29, width: 35, damage: 46, throwDamage: 50 },
   },
   cooldown: 1,
   knockback: 18,
   knockbackTime: 0.2,
   thrustFacing: Math.cos(Math.PI / 8),
-  pierce: { damageScale: 1.55, reachBonus: 18, widthBonus: 14, knockback: 64 },
+  pierce: { damageScale: 1.55, widthBonus: 14, knockback: 64 },
   throw: { reach: 160, speed: 640, radius: 2 },
 };
 
