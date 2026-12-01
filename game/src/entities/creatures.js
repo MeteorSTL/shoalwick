@@ -31,8 +31,7 @@ export function spawnNightCreatures(state) {
       const distance = Math.hypot(point.x - player.x, point.y - player.y);
       const edge = Math.hypot(point.x - world.spawn.x, point.y - world.spawn.y) - state.fog.radius;
       const score = Math.abs(edge) + Math.max(0, distance - WAVE.preferredDistance);
-      if (distance < WAVE.minDistance || !isWalkable(world, point.x, point.y, CREATURES.lurker.radius)) continue;
-      if (state.buildings.some((entry) => overlaps(entry, point.x, point.y, CREATURES.lurker.radius)) || closestLight(state, point)) continue;
+      if (distance < WAVE.minDistance || !spawnSiteClear(state, point, CREATURES.lurker.radius) || isLit(state, point)) continue;
       candidates.push({ point, score });
     }
   }
@@ -45,8 +44,7 @@ export function spawnNightCreatures(state) {
     const outsideBand = candidates.findIndex(({ score }) => score > cutoff);
     const poolSize = outsideBand < 0 ? candidates.length : outsideBand;
     const [{ point }] = candidates.splice(Math.floor(random() * poolSize), 1);
-    if (!isWalkable(world, point.x, point.y, radius) ||
-        state.buildings.some((entry) => overlaps(entry, point.x, point.y, radius)) ||
+    if (!spawnSiteClear(state, point, radius) ||
         state.creatures.some((entry) => overlaps(entry, point.x, point.y, radius + 12))) {
       index -= 1;
       continue;
@@ -63,6 +61,11 @@ export function spawnNightCreatures(state) {
   }
 }
 
+function spawnSiteClear(state, { x, y }, radius) {
+  return isWalkable(state.world, x, y, radius) &&
+    !state.buildings.some((entry) => overlaps(entry, x, y, radius));
+}
+
 export function disperseCreatures(state) {
   for (const creature of state.creatures) {
     if (creature.kind === 'lurker' || creature.id % 3 === 0) dropMistglass(state, creature.x, creature.y);
@@ -71,7 +74,7 @@ export function disperseCreatures(state) {
 }
 
 export function updateCreatures(state) {
-  const playerLit = Boolean(closestLight(state, state.player));
+  const playerLit = isLit(state, state.player);
   for (const creature of state.creatures) {
     if (state.status !== 'playing') return;
     const { x, y } = creature;
@@ -100,7 +103,7 @@ function updateCreature(state, creature, playerLit) {
   const dy = destination.y - creature.y;
   const distance = Math.hypot(dx, dy);
   const contact = creature.radius + state.player.radius + 5;
-  if (!bait && distance <= contact && !playerLit && state.player.shelterId === null && !closestLight(state, creature)) {
+  if (!bait && distance <= contact && !playerLit && state.player.shelterId === null && !isLit(state, creature)) {
     creature.fleeing = false;
     creature.orbitLightId = null;
     resetSlam(creature);
@@ -168,7 +171,7 @@ function findBait(state, creature) {
   let reach = BAIT.attractionRadius;
   for (const bait of state.baits) {
     const distance = Math.hypot(bait.x - creature.x, bait.y - creature.y);
-    if (distance > reach || closestLight(state, bait)) continue;
+    if (distance > reach || isLit(state, bait)) continue;
     closest = bait;
     reach = distance;
   }
@@ -210,16 +213,8 @@ function windUpSlam(state, creature, blocker, tuning) {
   resetSlam(creature);
 }
 
-function closestLight(state, point) {
-  let light = null;
-  let depth = 0;
-  for (const entry of state.lights) {
-    const overlap = entry.radius - Math.hypot(entry.x - point.x, entry.y - point.y);
-    if (overlap <= depth) continue;
-    depth = overlap;
-    light = entry;
-  }
-  return light;
+function isLit(state, point) {
+  return state.lights.some(({ x, y, radius }) => Math.hypot(x - point.x, y - point.y) < radius);
 }
 
 function steerCreature(state, creature, dx, dy, tuning, mode) {

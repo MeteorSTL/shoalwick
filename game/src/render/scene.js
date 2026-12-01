@@ -3,15 +3,15 @@
 
 import { applyCameraTransform } from './camera.js';
 import { createTerrainCache, drawWorld } from './drawTerrain.js';
-import { drawPlayer } from './drawKeeper.js';
-import { drawAnimals } from './drawAnimals.js';
+import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
 import { drawCreatureEyesOverlay, drawCreatures, drawThreatIndicators } from './drawCreatures.js';
 import { createLightingLayer, drawLightingAndFog, drawWeather } from './lighting.js';
-import { drawBuildings, drawBuildPreview, drawResources } from './drawProps.js';
-import { drawFloatingTexts, drawParticles } from './particles.js';
+import { drawPlayer } from './drawKeeper.js';
+import { drawAnimals } from './drawAnimals.js';
 import { drawHud } from './hud.js';
 import { drawChestPanel } from '../ui/chestPanel.js';
 import { openChest } from '../controls.js';
+import { drawFloatingTexts, drawParticles } from './particles.js';
 
 /** Per-run render caches: the baked terrain and the offscreen light map. */
 export function createSceneCache(state) {

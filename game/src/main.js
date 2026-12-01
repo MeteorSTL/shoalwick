@@ -3,13 +3,14 @@
 
 import { DEFAULT_SEED, STEP } from './config.js';
 import { createState, stepSimulation } from './simulation.js';
+// The dossier follows static imports. Keep the simulation and scene before supplemental effects.
+import { createSceneCache, drawScene } from './render/scene.js';
 import { createInput, drainInput, readMovement } from './input.js';
 import { createAudio, playEventSounds, setMuted, unlockAudio, updateAmbience } from './audio/sfx.js';
 import { collectActions, createControls, noteChestEvents } from './controls.js';
 import { drawGameOverScreen, drawPauseScreen, drawTitleScreen } from './ui/screens.js';
 import { createCamera, snapCamera, updateCamera } from './render/camera.js';
 import { createParticleSystem, ingestEvents, updateParticles } from './render/particles.js';
-import { createSceneCache, drawScene } from './render/scene.js';
 // shots.js (the screenshot scenes) is loaded on demand below: players never download it.
 
 /** The logical canvas: every layout, HUD and screenshot is laid out at this size, then scaled to fit. */
