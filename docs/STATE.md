@@ -21,7 +21,7 @@ Positions and distances use world pixels. The tile grid starts at (0, 0). The in
 | `resources` | `{ id, kind, x, y, remaining, capacity, regrowAt, wobbleTimer }` entries. Kind is `wood`, `stone`, `reed`, `berries`, `fish` or `mistglass`. Exhausted entries have `remaining: 0`; `regrowAt` is either an elapsed time or `null`. |
 | `buildings` | `{ id, kind, x, y, radius, health, maxHealth, fuel, maxFuel, hitTimer, cookingTimer }` entries. Kind is `campfire`, `palisade`, `lantern`, `dryingRack`, `hut`, `snare`, `chest` or `pen`. Optional kind-specific fields are below. |
 | `creatures` | `{ id, kind, x, y, vx, vy, angle, radius, health, maxHealth, aiState, attackCooldown, fleeing, tellTimer, hitTimer }` entries. Kind is `mistling` or `lurker`. AI state is `chase`, `flee`, `attack`, `siege`, `lured` or `feed`. A positive tell timer means the Lurker is winding up, facing its target at `angle` radians. |
-| `baits` | `{ id, x, y, expiresAt, feeding }` entries. Expiry shortens after the first Mistling arrives. |
+| `baits` | `{ id, x, y, trapId, expiresAt, feeding }` entries. Expiry shortens after the first creature feeds. |
 | `lights` | `{ id, kind, x, y, radius }` entries for lit builds and the lit torch. Recomputed each tick. |
 | `events` | One tick's events. Copy or consume them after every step for audio, particles and HUD feedback. |
 
@@ -54,13 +54,14 @@ All timers and fuel values are seconds. The effect durations are in `VISUAL_TIMI
 | `build` | `x, y`. Places the selected kit. An optional `item` explicitly identifies a kit in the bag. |
 | `eat` | Eats selected food |
 | `torch` | Lights one torch from the bag |
-| `bait` | `x, y`. Tosses one raw fish from the bag onto open ground near the player. The browser sends this action on Q while aiming at the playfield. |
+| `bait` | `x, y`. Places one crafted `lure` from the bag near the keeper. Snaps to a snare or stake bed when aimed at its footprint. The browser sends this action on Q. |
+| `drop` | Optional `slot`, zero-based and defaults to the selected slot. Places that entire stack on the ground, preserving fish expiry. |
 
 All targeted actions use world coordinates. Use `RECIPES`, `ITEMS` and `BUILDINGS` from `config.js` to populate menus and HUD. `canCraft(inventory,recipe)` in `systems/crafting.js` checks materials and the resulting bag capacity. `canPlaceBuilding(state,item,x,y)` in `systems/building.js` returns a boolean for the placement preview. Crafting a build gives a kit and uses one inventory slot if a compatible stack is unavailable. The bag starts empty. Two nearby driftwood nodes and a stone node are within reach of spawn, and provide enough material for a campfire and one refuel.
 
 A failed placement or craft preserves materials. Targets must be within reach of the player independently of cursor distance.
 
-Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. At zero warmth the player loses health. Raw fish spoils individually after 66 seconds, and cooking or drying a fish removes its expiry. Bait lures Mistlings outside active light. Lurkers continue to hunt the player.
+Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. At zero warmth the player loses health. Raw fish spoils individually after 66 seconds, and cooking or drying a fish removes its expiry. Lure attracts wildlife and Mistlings outside active light. Lurkers and the Wickeater ignore it.
 
 ## Events
 
@@ -71,7 +72,7 @@ Night and rain lower warmth. A lit campfire, lantern or torch offsets the cold. 
 | `craft`, `build`, `fuel`, `cook`, `eat`, `torch` | `{item}`, `{kind, x, y}`, `{x, y}`, `{item, x, y}`, `{item}`, and no payload, respectively. `fuel` is the stoke event. |
 | `hit` | `{id, kind, x, y, damage}`. Damage is the creature HP actually lost. |
 | `kill` | `{id, kind, x, y, source}`. Emitted once for a lethal player strike or stake bed hit. |
-| `bait`, `baitFeed`, `spoil` | `{id, x, y}`, `{id, x, y, sourceId}`, `{item, count}`. `baitFeed` marks the first Mistling to reach the fish. |
+| `bait`, `baitFeed`, `spoil` | `{id, x, y, trapId}`, `{id, x, y, sourceId}`, `{item, count}`. `baitFeed` marks the first animal or Mistling to feed. |
 | `slam` | `{id, kind, x, y, amount, sourceId, sourceKind}`. The first ID refers to the struck building and the source ID to the creature. |
 | `hiss`, `break` | `{id, kind, x, y}` for a Mistling in light, `{kind, x, y}` for a destroyed structure. |
 | `damage`, `death`, `actionFailed` | `{amount, cause}`, `{cause}`, `{action, reason}` |
@@ -94,7 +95,7 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 
 | Feature | Simulation contract |
 | --- | --- |
-| Sea Chest | Recipe `chest` yields `chestKit`. A chest has `storage.slots` (12 slots, same shapes as the hotbar). `interact` emits `chestOpen {id,x,y}`. `reachableChest(state,id)` in `systems/storage.js` returns a chest usable at the keeper's current position. |
+| Sea Chest | Recipe `chest` yields `chestKit`. It extends a hut's shared storage. See Wave D for placement, access, and slot ownership. |
 | Transfer | `{type:'transfer', id, direction:'deposit' or 'withdraw', slot, count}`. Slot is the source index. Count defaults to 1. Transfers are all-or-nothing and preserve per-fish expiry. A successful action emits `transfer {id,direction,item,count,x,y}`. |
 | Free wildlife | `state.animals[]` holds `{id,kind,x,y,radius,angle,health,maxHealth,aiState,snaredFor,hitTimer}`. Kinds are `shorefowl` and `boar`. Both can `wander`, `flee` and be `snared`. Tusk Boars enter `windup` (`tellTimer` seconds left) and then `charge` (`chargeFor` seconds left) along their locked `angle`. Wildlife can be hit by a strike and drops loose item nodes in `state.resources`. |
 | Driftwood Pen | Recipe `pen` yields `penKit`. A pen has `animals` (captives with `id`, `kind` and `nextProduceAt`) and `products` (`egg` and `meat` counts). It holds three animals. Click a snared animal or send `{type:'capture',targetId,penId?}` to capture within player reach and 128 px of a pen. Click the pen to collect products. |
@@ -109,5 +110,15 @@ For a reproducible first night, build and refuel during dusk (starting at tick 3
 | Recovery | At least 60 hunger and 55 warmth recover HP over time, faster when `player.shelterId` is set. Cooked fish and meat grant immediate HP. Recipe `poultice` turns reed and berries into a Kelp Poultice. Select it and use the existing `eat` action. Instant healing emits `heal {item,amount,x,y}`. |
 | Five-night progression | `waveForDay(day)` in `entities/creatures.js` returns `{cycle, night, escorts, boss, healthScale, damageScale}`. Nights 1–4 start with 4–7 regular creatures. Night 5 adds a `wickeater` to 9 escorts. Night 6 restarts the count and raises health and damage. Both `creature.damage` and `maxHealth` include scaling. `bossSpawn` provides `{id,kind,x,y,day,cycle}` at the normal late-dusk spawn. |
 | Stake Bed | Recipe, building and kit keys are `stakeBed`, `stakeBed` and `stakeBedKit`. The trap is passable, fires automatically on hostile fog creatures and takes one wear per activation. Use `building.health/maxHealth` for remaining uses, `readyAt` for the next possible activation, `creature.slowedFor` for the remaining slow, and `stakeHit {id,targetId,kind,x,y,damage}` for audiovisual effects. |
+
+## Wave D
+
+| Feature | Simulation contract |
+| --- | --- |
+| Drop | `{type:'drop', slot?}` drops the entire stack. `drop` emits `{id,item,count,x,y}`. The stack is a `loose:true` resource; raw fish retains `expiresAt`. |
+| Lure | Recipe and item `lure` uses one raw `fish` and one raw `meat`. `{type:'bait',x,y}` emits `bait {id,x,y,trapId}`; `trapId` is null on open ground. `baitFeed` retains its event shape. An attracted animal uses `aiState:'lured'` or `'feed'`. An active boar rush takes priority over scent. |
+| Storage | A hut starts with eight `storage.slots`. A chest has `hutId` and adds four slots to its owner. Both entrances emit `chestOpen {id,x,y}` with the hut ID, while `x,y` are the entrance clicked. `reachableChest(state,id)` resolves to the hut when the keeper is within reach of the hut or any attached chest. `transfer` uses the hut ID. |
+| Placement | The nearest hut within `BUILDINGS.chest.attachmentReach` owns a chest. The minimum center distance is the sum of the hut and chest radii. `chestHutAt(state,x,y)` in `systems/storage.js` returns the eligible owner, and `canPlaceBuilding` adds the normal terrain, occupancy, kit and reach checks. Missing an eligible hut returns `needNearbyHut`. |
+| Destruction | Losing a chest spills its four slots near that chest and preserves other slots in order. Losing a hut also breaks its connected chests and spills the whole store. |
 
 `RECIPES[recipe].group` uses `shelter`, `defense` or `supplies`. `kill.source` is `strike` or `stakeBed`. Food consumption still emits `eat`, with `hunger` giving the actual restored amount.

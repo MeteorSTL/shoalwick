@@ -4,7 +4,7 @@
 
 import { STEP } from '../game/src/config.js';
 import { createState, stepSimulation } from '../game/src/simulation.js';
-import { collectActions, createControls, noteChestEvents } from '../game/src/controls.js';
+import { collectActions, createControls, noteChestEvents, openChest } from '../game/src/controls.js';
 import { createCamera, snapCamera, worldToScreen } from '../game/src/render/camera.js';
 import { addItem, countItem } from '../game/src/systems/inventory.js';
 import { getHudLayout } from '../game/src/render/hud.js';
@@ -113,41 +113,72 @@ for (const [dx, dy] of [[0, -70], [70, 0], [0, 70], [-70, 0], [50, 50], [-50, -5
 }
 check('clicking open ground swings toward the cursor', swung);
 
-// Sea Chest: craft and place one, click it open, stow a hotbar stack, then take it back.
-addItem(state.inventory, 'wood', 4);
-addItem(state.inventory, 'stone', 2);
-addItem(state.inventory, 'reed', 3);
-frame({ pressed: ['KeyC'] });
-frame({ clicks: [recipeCentre('chest')] });
-frame({ pressed: ['KeyC'] });
-const kitSlot = state.inventory.slots.findIndex((entry) => entry?.item === 'chestKit');
-check('the Sea Chest recipe crafts a kit', kitSlot >= 0);
-let chest = null;
-if (kitSlot >= 0) {
-  frame({ pressed: [`Digit${kitSlot + 1}`] });
+// X empties the bag one stack at a time onto the ground (nothing is destroyed).
+let dropped = 0;
+for (let slot = 0; slot < state.inventory.slots.length; slot += 1) {
+  if (!state.inventory.slots[slot]) continue;
+  frame({ pressed: [`Digit${slot + 1}`] });
+  dropped += frame({ pressed: ['KeyX'] }).filter((event) => event.type === 'drop').length;
+}
+check(`X drops the selected stack (${dropped} stacks dropped)`, dropped > 0 && state.inventory.slots.every((slot) => !slot));
+
+/** Selects `item` and clicks each candidate site until one builds; returns the new building. */
+function placeKit(item, kind, sites) {
+  const slot = state.inventory.slots.findIndex((entry) => entry?.item === item);
+  if (slot < 0) return null;
+  frame({ pressed: [`Digit${slot + 1}`] });
   snapCamera(camera, state, VIEW.width, VIEW.height);
-  for (const [dx, dy] of [[0, -60], [60, 0], [0, 60], [-60, 0], [45, 45], [-45, 45], [45, -45], [-45, -45]]) {
-    input.pointer = { ...worldToScreen(camera, state.player.x + dx, state.player.y + dy, VIEW.width, VIEW.height), inside: true };
+  for (const site of sites) {
+    input.pointer = { ...worldToScreen(camera, site.x, site.y, VIEW.width, VIEW.height), inside: true };
     frame();
     if (!controls.preview?.valid) continue;
-    if (clickWorld(state.player.x + dx, state.player.y + dy).some((event) => event.type === 'build')) {
-      chest = state.buildings.find((entry) => entry.kind === 'chest');
-      break;
-    }
+    if (clickWorld(site.x, site.y).some((event) => event.type === 'build')) return state.buildings.at(-1).kind === kind ? state.buildings.at(-1) : null;
   }
+  return null;
 }
-check('the chest kit builds a Sea Chest', Boolean(chest));
-if (chest) {
-  clickWorld(chest.x, chest.y);
-  check('clicking the chest opens its panel', controls.chestId === chest.id);
-  const reed = state.inventory.slots.findIndex((entry) => entry?.item === 'reed');
-  const hotbar = getHudLayout(VIEW.width, VIEW.height, state).slots[reed];
-  frame({ clicks: [{ x: hotbar.x + hotbar.w / 2, y: hotbar.y + hotbar.h / 2, button: 0 }] });
-  const stowed = chest.storage.slots.findIndex((entry) => entry?.item === 'reed');
-  check('clicking a hotbar slot stows that stack in the chest', stowed >= 0 && countItem(state.inventory, 'reed') === 0);
-  const cell = chestLayout(VIEW, chest).slots[stowed];
-  if (cell) frame({ clicks: [{ x: cell.x + 20, y: cell.y + 20, button: 0 }] });
-  check('clicking a chest slot takes the stack back', countItem(state.inventory, 'reed') > 0);
+const ring = (cx, cy, radius, count = 16) => Array.from({ length: count }, (_, index) => ({
+  x: cx + Math.cos((index / count) * Math.PI * 2) * radius,
+  y: cy + Math.sin((index / count) * Math.PI * 2) * radius,
+}));
+
+// Hut storage: raise a hut, attach a chest beside it, open the shared store from the hut.
+addItem(state.inventory, 'wood', 8);
+addItem(state.inventory, 'stone', 3);
+addItem(state.inventory, 'reed', 6);
+frame({ pressed: ['KeyC'] });
+frame({ clicks: [recipeCentre('hut')] });
+frame({ clicks: [recipeCentre('chest')] });
+frame({ pressed: ['KeyC'] });
+check('the hut and chest recipes craft kits', countItem(state.inventory, 'hutKit') === 1 && countItem(state.inventory, 'chestKit') === 1);
+const hut = placeKit('hutKit', 'hut', [...ring(state.player.x, state.player.y, 70), ...ring(state.player.x, state.player.y, 55)]);
+check('the hut kit builds a Driftwood Hut', Boolean(hut));
+let chest = null;
+if (hut) {
+  // Stand beside the hut, then try the ring of sites where a chest may attach.
+  const beside = ring(hut.x, hut.y, 58).find((point) => Math.hypot(point.x - state.player.x, point.y - state.player.y) < 70) ?? state.player;
+  for (let tick = 0; tick < 120 && Math.hypot(beside.x - state.player.x, beside.y - state.player.y) > 4; tick += 1) {
+    const dx = beside.x - state.player.x;
+    const dy = beside.y - state.player.y;
+    const length = Math.hypot(dx, dy);
+    frame({ move: { moveX: dx / length, moveY: dy / length } });
+  }
+  chest = placeKit('chestKit', 'chest', [...ring(hut.x, hut.y, 68, 24), ...ring(hut.x, hut.y, 56, 24), ...ring(hut.x, hut.y, 80, 24)]);
+}
+check('the chest attaches beside the hut', Boolean(chest) && chest.hutId === hut.id);
+if (hut && chest) {
+  clickWorld(hut.x, hut.y);
+  const store = openChest(controls, state);
+  check(`clicking the hut opens the shared store (${store?.storage.slots.length} slots)`, store?.id === hut.id && store.storage.slots.length === 12);
+  if (store) {
+    const reed = state.inventory.slots.findIndex((entry) => entry?.item === 'reed');
+    const hotbar = getHudLayout(VIEW.width, VIEW.height, state).slots[reed];
+    frame({ clicks: [{ x: hotbar.x + hotbar.w / 2, y: hotbar.y + hotbar.h / 2, button: 0 }] });
+    const stowed = store.storage.slots.findIndex((entry) => entry?.item === 'reed');
+    check('clicking a hotbar slot stows that stack in the store', stowed >= 0 && countItem(state.inventory, 'reed') === 0);
+    const cell = chestLayout(VIEW, store).slots[stowed];
+    if (cell) frame({ clicks: [{ x: cell.x + 20, y: cell.y + 20, button: 0 }] });
+    check('clicking a store slot takes the stack back', countItem(state.inventory, 'reed') > 0);
+  }
 }
 
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');

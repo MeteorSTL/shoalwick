@@ -62,6 +62,7 @@ export const ITEMS = {
   penKit: { label: 'Driftwood Pen Kit', stack: 2, building: 'pen' },
   meat: { label: 'Raw Meat', stack: 8, hunger: 14 },
   cookedMeat: { label: 'Cooked Meat', stack: 8, hunger: 40, health: 10 },
+  lure: { label: 'Lure', stack: 8 },
   egg: { label: 'Egg', stack: 8, hunger: 15 },
   poultice: { label: 'Kelp Poultice', stack: 5, health: 24 },
   stakeBedKit: { label: 'Stake Bed Kit', stack: 4, building: 'stakeBed' },
@@ -80,6 +81,7 @@ export const RECIPES = {
   chest: { label: 'Sea Chest', group: 'supplies', cost: { wood: 3, stone: 1 }, item: 'chestKit' },
   pen: { label: 'Driftwood Pen', group: 'supplies', cost: { wood: 4, reed: 3 }, item: 'penKit' },
   poultice: { label: 'Kelp Poultice', group: 'supplies', cost: { reed: 1, berries: 2 }, item: 'poultice' },
+  lure: { label: 'Lure', group: 'supplies', cost: { fish: 1, meat: 1 }, item: 'lure' },
   stakeBed: { label: 'Stake Bed', group: 'defense', cost: { wood: 3, stone: 1 }, item: 'stakeBedKit' },
 };
 
@@ -97,9 +99,9 @@ export const BUILDINGS = {
   palisade: { radius: 17, health: 110 },
   lantern: { radius: 14, health: 100, light: 132, fuel: 100, maxFuel: 195, woodFuel: 65 },
   dryingRack: { radius: 19, health: 70 },
-  hut: { radius: 33, health: 170, shelterRadius: 26 },
+  hut: { radius: 33, health: 170, shelterRadius: 26, slots: 8 },
   snare: { radius: 12, health: 35, holdSeconds: 4, passable: true },
-  chest: { radius: 16, health: 100, slots: 12 },
+  chest: { radius: 16, health: 100, slots: 4, attachmentReach: 86 },
   pen: { radius: 34, health: 125, passable: true, capacity: 3, productLimit: 6, captureReach: 128 },
   stakeBed: { radius: 15, health: 6, passable: true, damage: 24, cooldown: 1.4, slowSeconds: 2.2, speedFactor: 0.55 },
 };

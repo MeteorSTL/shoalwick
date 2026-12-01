@@ -1,5 +1,6 @@
 // Turns one frame of raw input into simulation actions and HUD toggles while a run is in play.
-// Keys: WASD move · LMB act/build · RMB act · 1-7 or wheel select · C craft · E eat · F stoke · T torch · Q bait.
+// Keys: WASD move · LMB act/build · RMB act (on a hotbar slot: drop) · 1-7 or wheel select · C craft · E eat ·
+// F stoke · T torch · Q lure · X drop the selected stack.
 
 import { BUILDINGS, ITEMS, SURVIVOR } from './config.js';
 import { canPlaceBuilding } from './systems/building.js';
@@ -55,6 +56,8 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
     } else if (code === 'KeyQ' && input.pointer.inside) {
       const at = worldAt(input.pointer);
       actions.push({ type: 'bait', x: at.x, y: at.y });
+    } else if (code === 'KeyX' && inventory.slots[inventory.selected]) {
+      actions.push({ type: 'drop', slot: inventory.selected });
     }
   }
 
@@ -73,7 +76,10 @@ export function collectActions(controls, frame, input, state, camera, view, dt) 
       continue;
     }
     const hit = hitTestHud(click.x, click.y, state, view.width, view.height, { craftOpen: controls.craftOpen });
-    if (hit?.kind === 'slot' && chest && inventory.slots[hit.slot]) {
+    if (hit?.kind === 'slot' && click.button === 2) {
+      // Right-click a hotbar slot to drop that stack at the keeper's feet.
+      if (inventory.slots[hit.slot]) actions.push({ type: 'drop', slot: hit.slot });
+    } else if (hit?.kind === 'slot' && chest && inventory.slots[hit.slot]) {
       actions.push({ type: 'transfer', id: chest.id, direction: 'deposit', slot: hit.slot, count: inventory.slots[hit.slot].count });
     } else if (hit?.kind === 'slot') actions.push({ type: 'select', slot: hit.slot });
     else if (hit?.kind === 'recipe') actions.push({ type: 'craft', recipe: hit.recipe });

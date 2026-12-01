@@ -3,6 +3,7 @@ import { createRng } from '../rng.js';
 import { dropMistglass } from '../world/resources.js';
 import { isWalkable, tileCenter } from '../world/terrain.js';
 import { damageBuilding, overlaps } from '../systems/building.js';
+import { feedOnBait, findBait } from '../systems/bait.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
@@ -97,7 +98,7 @@ export function updateCreatures(state) {
 
 function updateCreature(state, creature, playerLit) {
   const tuning = CREATURES[creature.kind];
-  const bait = creature.kind === 'mistling' && findBait(state, creature);
+  const bait = creature.kind === 'mistling' && findBait(state, creature, (entry) => !isLit(state, entry));
   const destination = bait || state.player;
   const dx = destination.x - creature.x;
   const dy = destination.y - creature.y;
@@ -129,7 +130,9 @@ function updateCreature(state, creature, playerLit) {
   }
   creature.orbitLightId = null;
   if (bait && distance <= BAIT.feedRadius) {
-    feedOnBait(state, creature, bait);
+    resetSlam(creature);
+    creature.aiState = 'feed';
+    feedOnBait(state, bait, creature.id);
     return;
   }
   steerCreature(state, creature, dx, dy, tuning, bait ? 'lured' : 'chase');
@@ -164,28 +167,6 @@ function circleLight(state, creature, light, tuning) {
   const correction = Math.max(-0.85, Math.min(2, (light.radius + 6 - distance) / 13));
   const side = creature.id % 2 === 0 ? 1 : -1;
   steerCreature(state, creature, nx * correction - ny * side, ny * correction + nx * side, tuning, 'orbit');
-}
-
-function findBait(state, creature) {
-  let closest = null;
-  let reach = BAIT.attractionRadius;
-  for (const bait of state.baits) {
-    const distance = Math.hypot(bait.x - creature.x, bait.y - creature.y);
-    if (distance > reach || isLit(state, bait)) continue;
-    closest = bait;
-    reach = distance;
-  }
-  return closest;
-}
-
-function feedOnBait(state, creature, bait) {
-  resetSlam(creature);
-  creature.aiState = 'feed';
-  if (bait.feeding) return;
-  bait.feeding = true;
-  bait.expiresAt = Math.min(bait.expiresAt, state.time.elapsed + BAIT.feedingDuration);
-  const { id, x, y } = bait;
-  state.events.push({ type: 'baitFeed', id, x, y, sourceId: creature.id });
 }
 
 function resetSlam(creature) {

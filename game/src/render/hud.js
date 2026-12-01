@@ -11,8 +11,9 @@ const UI = 'bold "Trebuchet MS", "Segoe UI", sans-serif';
 const HINTS = {
   campfire: 'Light + Cook', torch: 'Mobile Light', spear: 'Long-Reach Strike',
   glassSpear: 'Crystal Heavy Strike', palisade: 'Blocks Threats', lantern: 'Wide Safe Light',
-  dryingRack: 'Dries Raw Fish', hut: 'Shelter + Warmth', snare: 'Roots Threats',
-  stakeBed: 'Damages + Slows', poultice: 'Restores Health', chest: 'Stores Supplies', pen: 'Houses Livestock',
+  dryingRack: 'Dries Raw Fish', hut: 'Shelter + 8 Storage', snare: 'Roots Threats',
+  stakeBed: 'Damages + Slows', poultice: 'Restores Health', lure: 'Attracts to Traps',
+  chest: '+4 Hut Storage', pen: 'Houses Livestock',
 };
 
 const GROUPS = [
@@ -130,6 +131,12 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
       line(ctx, -7, 1, 7, 1, '#DEC078', 2);
       ctx.fillStyle = '#ED584A'; ctx.fillRect(-1.6, -4, 3.2, 8.5); ctx.fillRect(-4.2, -1.3, 8.4, 3.2);
       break;
+    case 'lure':
+      ell(ctx, -2, 2, 7.5, 4.6, -0.3, '#CC544B', '#4A1D19', 1.2);
+      ell(ctx, 3, -1, 7, 3.8, 0.35, '#84C9D6', '#1C3642', 1.2);
+      line(ctx, -6, -3, 6, 4, '#E5C67E', 1.8);
+      circ(ctx, 0, -8, 1.5, '#FFE084'); circ(ctx, 6, -6, 1.2, '#8CF5EA');
+      break;
     case 'chestKit': case 'chest':
       rrect(ctx, -9, -6, 18, 13, 2, '#7A5230', '#2E1D0E', 1.4);
       line(ctx, -9, 0, 9, 0, '#D9B15E', 1.8);
@@ -147,9 +154,9 @@ export function drawItemIcon(ctx, item, cx, cy, size = 28) {
 
 function buildCraftRows(x, topY, w) {
   const all = Object.keys(RECIPES);
-  const rowH = all.length > 12 ? 30 : all.length > 10 ? 32 : all.length > 7 ? 36 : 44;
-  const headerH = all.length > 12 ? 22 : 26;
-  const groupH = all.length > 12 ? 14 : 16;
+  const rowH = all.length > 13 ? 29 : all.length > 12 ? 30 : all.length > 10 ? 32 : all.length > 7 ? 36 : 44;
+  const headerH = all.length > 13 ? 20 : all.length > 12 ? 22 : 26;
+  const groupH = all.length > 13 ? 13 : all.length > 12 ? 14 : 16;
   const rows = [];
   const recipeIds = [];
   const recipeRects = {};
@@ -269,8 +276,8 @@ function drawCampPanel(ctx, state, r) {
     ctx.fillText(state.time.phase === 'day' ? 'CAMP: NO FIRE BUILT' : 'WARNING: LIGHT A FIRE!', bx, by + 12);
   }
   ctx.font = `11px ${UI}`; ctx.fillStyle = '#A8BCC7';
-  ctx.fillText('WASD Move · LMB Act/Strike · Q Bait', bx, r.y + 52);
-  ctx.fillText('C Craft · F Stoke · E Eat · T Torch', bx, r.y + 66);
+  ctx.fillText('WASD Move · LMB Act/Strike · Q Lure', bx, r.y + 52);
+  ctx.fillText('C Craft · F Stoke · E Eat · X Drop', bx, r.y + 66);
   ctx.restore();
 }
 
@@ -282,8 +289,9 @@ function selectedHint(slot, elapsed) {
   if (slot.item === 'wood') return `${n} — [F] Stoke Fire · [C] Craft`;
   if (slot.item === 'fish') {
     const exp = slot.expiresAt?.[0];
-    return `${n} — Cook at Fire · [Q] Bait · [E] Eat${exp === undefined ? '' : ` · Spoils ${Math.max(0, Math.ceil(exp - elapsed))}s`}`;
+    return `${n} — Cook at Fire · [E] Eat · [C] Craft Lure${exp === undefined ? '' : ` · Spoils ${Math.max(0, Math.ceil(exp - elapsed))}s`}`;
   }
+  if (slot.item === 'lure') return `${n} — [Q] Place Lure on Ground / Trap · [X] Drop`;
   if (slot.item === 'meat') return `${n} — Click Fire to Cook · [E] Eat`;
   if (slot.item === 'torch') return `${n} — Press [T] to Light Torch`;
   if (d?.health && !d?.hunger) return `${n} — Press [E] to Heal (+${d.health} Health)`;
@@ -358,7 +366,7 @@ function drawCraftDrawer(ctx, state, rect) {
 
     const costs = Object.entries(rec.cost);
     const stacked = costs.length >= 3;
-    const ph = stacked ? 13 : tight ? 17 : 19;
+    const ph = stacked ? Math.min(13, Math.floor((bh - 3) / 2)) : tight ? 16 : 19;
     ctx.font = `${stacked || tight ? 9.5 : 10.5}px ${UI}`;
     const drawPills = (list, py) => {
       let cx = row.x + row.w - 6;

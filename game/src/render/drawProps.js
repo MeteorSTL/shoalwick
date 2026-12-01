@@ -1,7 +1,9 @@
 // Coastal resources, baits, player structures (Campfire, Hut, Snare, Stake Bed, Chest, Pen), and previews.
 
 import { BUILDINGS, ITEMS, VISUAL_TIMING } from '../config.js';
+import { storageOwner, chestHutAt } from '../systems/storage.js';
 import { drawPenOccupants } from './drawAnimals.js';
+import { drawItemIcon } from './hud.js';
 import { circ, ell, glow, line, miniBar, poly, rrect } from './shapes.js';
 
 function drawWood(ctx, x, y, rem, id) {
@@ -77,11 +79,11 @@ function drawMistglass(ctx, x, y, rem, t, id) {
 }
 
 function drawLoose(ctx, x, y, kind, t, id) {
-  const bob = Math.sin(t * 3.2 + id) * 1.5;
+  const bob = Math.sin(t * 3.2 + id) * 1.4;
   ctx.save(); ctx.translate(x, y + bob);
-  ell(ctx, 0, 5 - bob, 7, 3.5, 0, 'rgba(10,16,20,0.34)');
-  if (kind === 'egg') ell(ctx, 0, 0, 4.5, 5.8, 0.15, '#F5EFE0', '#7D6E56', 1.2);
-  else { ell(ctx, 0, 0, 6.5, 4.2, -0.3, '#C9544B', '#541E1B', 1.2); circ(ctx, 2, -1, 1.8, '#F0DEC6'); }
+  ell(ctx, 0, 6 - bob, 8.5, 4, 0, 'rgba(10,16,20,0.36)');
+  circ(ctx, 0, 0, 8.5, 'rgba(20,30,36,0.72)', '#B88D4B', 1.2);
+  drawItemIcon(ctx, kind, 0, 0, 14);
   ctx.restore();
 }
 
@@ -91,7 +93,8 @@ export function drawResources(ctx, state) {
   for (const r of state.resources) {
     const wob = (r.wobbleTimer || 0) > 0 ? r.wobbleTimer / maxW : 0;
     if (wob > 0) { ctx.save(); const s = Math.sin(wob * Math.PI * 3) * 0.16 * wob; ctx.translate(r.x, r.y); ctx.scale(1 + s, 1 - s); ctx.translate(-r.x, -r.y); }
-    if (r.kind === 'wood') drawWood(ctx, r.x, r.y, r.remaining, r.id);
+    if (r.loose) { if (r.remaining > 0) drawLoose(ctx, r.x, r.y, r.kind, t, r.id); }
+    else if (r.kind === 'wood') drawWood(ctx, r.x, r.y, r.remaining, r.id);
     else if (r.kind === 'stone') drawStone(ctx, r.x, r.y, r.remaining);
     else if (r.kind === 'reed') drawReed(ctx, r.x, r.y, r.remaining, t, r.id);
     else if (r.kind === 'berries') drawBerries(ctx, r.x, r.y, r.remaining);
@@ -103,9 +106,11 @@ export function drawResources(ctx, state) {
   for (const b of state.baits || []) {
     const p = (t * 0.9 + (b.id || 1) * 0.3) % 1;
     ctx.save(); ctx.translate(b.x, b.y);
-    circ(ctx, 0, 0, 7 + p * 15, null, b.feeding ? `rgba(126,242,230,${(1 - p) * 0.55})` : `rgba(168,224,232,${(1 - p) * 0.38})`, 1.4);
-    ell(ctx, 0, 3, 8, 4, 0, 'rgba(10,18,22,0.34)');
-    ctx.rotate(-0.25); poly(ctx, [[-5, 0], [-10, -4], [-10, 4]], '#3C7F91'); ell(ctx, 1, 0, 7.5, 3.8, 0, '#8CD1DF', '#183340', 1.2);
+    circ(ctx, 0, 0, 7 + p * 17, null, b.feeding ? `rgba(126,242,230,${(1 - p) * 0.6})` : `rgba(245,204,118,${(1 - p) * 0.45})`, 1.4);
+    ell(ctx, 0, 3.5, 8.5, 4, 0, 'rgba(10,18,22,0.34)');
+    ell(ctx, -2, 1, 6, 3.8, -0.3, '#CC544B', '#4A1D19', 1.1);
+    ell(ctx, 2.5, -0.5, 6, 3.2, 0.3, '#84C9D6', '#183340', 1.1);
+    line(ctx, -5, -2.5, 5, 3, '#E5C67E', 1.6);
     ctx.restore();
   }
 }
@@ -174,6 +179,8 @@ function drawHut(ctx, b, state) {
   if (inside) { ctx.fillStyle = 'rgba(255,188,92,0.18)'; ctx.fillRect(-19, -8, 38, 20); }
   ctx.fillStyle = '#6E4C2F'; ctx.fillRect(-23, -8, 5, 22); ctx.fillRect(18, -8, 5, 22);
   ctx.fillStyle = '#20150D'; ctx.fillRect(-7, 4, 14, 11);
+  // Subtle built-in hut storage trunk tucked inside east wall
+  rrect(ctx, 9, 4, 8, 6, 1.5, '#7A5230', '#D9B15E', 1);
   ctx.globalAlpha = inside ? 0.42 : 1;
   poly(ctx, [[-28, 3], [-22, -16], [0, -24], [22, -16], [28, 3]], '#8F6A44', '#382414', 1.8);
   poly(ctx, [[-25, 0], [-19, -14], [0, -21], [19, -14], [25, 0]], snow ? '#CFE2EE' : '#B59D69');
@@ -206,7 +213,17 @@ function drawStakeBed(ctx, b) {
   if (b.health < b.maxHealth) miniBar(ctx, b.x, b.y - 16, 26, b.health / b.maxHealth, '#E66B4C');
 }
 
-function drawChest(ctx, b) {
+function drawChest(ctx, b, state) {
+  // Visual timber deck brace linking the Sea Chest snugly to its parent Driftwood Hut
+  const hut = storageOwner(state, b);
+  if (hut) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, 'rgba(66,44,24,0.85)', 8);
+    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, '#9E7449', 4.5);
+    line(ctx, b.x, b.y + 2, hut.x, hut.y + 4, '#D9B15E', 1.2);
+    ctx.restore();
+  }
   ctx.save(); ctx.translate(b.x, b.y);
   ell(ctx, 1, 8, 16, 7, 0, 'rgba(10,16,20,0.42)');
   rrect(ctx, -14, -9, 28, 19, 3, '#7A5230', '#2E1D0E', 1.6);
@@ -239,7 +256,8 @@ function drawPen(ctx, b, t) {
 
 const BUILD_DRAW = {
   campfire: drawCampfire, palisade: drawPalisade, lantern: drawLanternPost, dryingRack: drawDryingRack,
-  hut: (ctx, b, _, st) => drawHut(ctx, b, st), snare: drawSnare, stakeBed: drawStakeBed, chest: drawChest, pen: drawPen,
+  hut: (ctx, b, _, st) => drawHut(ctx, b, st), snare: drawSnare, stakeBed: drawStakeBed,
+  chest: (ctx, b, _, st) => drawChest(ctx, b, st), pen: drawPen,
 };
 
 export function drawBuildings(ctx, state) {
@@ -259,9 +277,22 @@ export function drawBuildPreview(ctx, state, preview) {
   const { x, y, valid } = preview;
   ctx.save();
   if (spec.light) { ctx.setLineDash([7, 6]); circ(ctx, x, y, spec.light, null, valid ? 'rgba(255,218,122,0.58)' : 'rgba(242,109,99,0.45)', 1.8); ctx.setLineDash([]); }
+  // Show valid attachment rings around Driftwood Huts when placing a Sea Chest
+  if (preview.kind === 'chest') {
+    ctx.setLineDash([6, 5]);
+    for (const h of state.buildings) {
+      if (h.kind !== 'hut') continue;
+      circ(ctx, h.x, h.y, spec.attachmentReach, null, 'rgba(240,204,116,0.68)', 1.8);
+      circ(ctx, h.x, h.y, h.radius + spec.radius, null, 'rgba(240,204,116,0.42)', 1.2);
+    }
+    ctx.setLineDash([]);
+  }
   circ(ctx, x, y, spec.radius || 16, valid ? 'rgba(116,224,148,0.35)' : 'rgba(232,90,82,0.35)', valid ? '#7EE89B' : '#F26D63', 2);
   ctx.globalAlpha = 0.65;
-  BUILD_DRAW[preview.kind]?.(ctx, { id: 0, kind: preview.kind, x, y, radius: spec.radius, health: spec.health, maxHealth: spec.health, fuel: spec.fuel || 0, maxFuel: spec.maxFuel || 1, armed: true }, state.time.elapsed, state);
+  const ghost = { id: 0, kind: preview.kind, x, y, radius: spec.radius, health: spec.health, maxHealth: spec.health,
+    fuel: spec.fuel || 0, maxFuel: spec.maxFuel || 1, armed: true };
+  if (preview.kind === 'chest' && valid) ghost.hutId = chestHutAt(state, x, y)?.id;
+  BUILD_DRAW[preview.kind]?.(ctx, ghost, state.time.elapsed, state);
   ctx.restore();
 }
 

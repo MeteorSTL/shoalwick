@@ -1,7 +1,7 @@
 import { DEFAULT_SEED, SURVIVOR, WAVE } from './config.js';
 import { normalizeSeed } from './rng.js';
 import { generateTerrain } from './world/terrain.js';
-import { gatherResource, generateResources, regrowResources } from './world/resources.js';
+import { dropInventoryStack, gatherResource, generateResources, regrowResources } from './world/resources.js';
 import { advanceTime, createFog, createTime } from './world/daynight.js';
 import { createWeather, updateSnowCover, updateWeather } from './world/weather.js';
 import { createPlayer, updatePlayer } from './entities/player.js';
@@ -75,6 +75,7 @@ function applyAction(state, action) {
     case 'attack':
     case 'strike': return attackDirection(state, action.x, action.y);
     case 'capture': return captureAnimal(state, action.targetId, action.penId);
+    case 'drop': return dropInventoryStack(state, action.slot);
     case 'transfer': return transferChest(state, action);
     case 'craft': return craft(state, action.recipe);
     case 'build': return placeBuilding(state, action.item ?? selectedItem(state.inventory), action.x, action.y);

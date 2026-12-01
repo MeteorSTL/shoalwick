@@ -14,6 +14,13 @@ export function selectedItem(inventory) {
   return inventory.slots[inventory.selected]?.item ?? null;
 }
 
+export function takeStack(inventory, slot) {
+  if (!Number.isInteger(slot) || !inventory.slots[slot]) return null;
+  const stack = inventory.slots[slot];
+  inventory.slots[slot] = null;
+  return stack;
+}
+
 export function countItem(inventory, item) {
   return inventory.slots.reduce((count, slot) => count + (slot?.item === item ? slot.count : 0), 0);
 }

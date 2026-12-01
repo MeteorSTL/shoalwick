@@ -1,8 +1,8 @@
 import { BUILDINGS, ITEMS, STEP, SURVIVOR, VISUAL_TIMING, WEATHER } from '../config.js';
 import { countItem, createInventory, exchangeItems, removeItem, selectedItem } from './inventory.js';
 import { isWalkable } from '../world/terrain.js';
-import { dropItem } from '../world/resources.js';
 import { gatherPenProduct } from './pen.js';
+import { attachChest, chestHutAt, spillStorage, storageOwner } from './storage.js';
 
 export function canPlaceBuilding(state, item, x, y) {
   return placementFailure(state, item, x, y) === null;
@@ -13,6 +13,7 @@ function placementFailure(state, item, x, y) {
   if (!building || countItem(state.inventory, item) === 0) return 'needKit';
   if (!Number.isFinite(x) || !Number.isFinite(y)) return 'invalidTarget';
   if (Math.hypot(x - state.player.x, y - state.player.y) > SURVIVOR.reach) return 'outOfReach';
+  if (building === 'chest' && !chestHutAt(state, x, y)) return 'needNearbyHut';
   const { radius } = BUILDINGS[building];
   if (!isWalkable(state.world, x, y, radius)) return 'needsLand';
   if (overlaps(state.player, x, y, radius) ||
@@ -36,7 +37,8 @@ export function placeBuilding(state, item, x, y) {
   const building = { id: state.nextId++, kind, x, y, radius, health, maxHealth: health, fuel, maxFuel, hitTimer: 0, cookingTimer: 0 };
   if (kind === 'snare') building.armed = true;
   if (kind === 'stakeBed') building.readyAt = state.time.elapsed;
-  if (kind === 'chest') building.storage = createInventory(BUILDINGS.chest.slots, state.time.elapsed);
+  if (kind === 'hut') building.storage = createInventory(BUILDINGS.hut.slots, state.time.elapsed);
+  if (kind === 'chest') attachChest(chestHutAt(state, x, y), building);
   if (kind === 'pen') {
     building.animals = [];
     building.products = { egg: 0, meat: 0 };
@@ -51,8 +53,10 @@ export function useBuilding(state, building) {
   const item = selectedItem(inventory);
   const { kind, x, y } = building;
   const config = BUILDINGS[kind];
-  if (kind === 'chest') {
-    state.events.push({ type: 'chestOpen', id: building.id, x, y });
+  if (kind === 'hut' || kind === 'chest') {
+    const hut = storageOwner(state, building);
+    if (!hut) return 'chestOutOfReach';
+    state.events.push({ type: 'chestOpen', id: hut.id, x, y });
     return null;
   }
   if (kind === 'pen') return gatherPenProduct(state, building);
@@ -113,14 +117,14 @@ export function updateLights(state) {
 export function damageBuilding(state, building, amount) {
   building.health = Math.max(0, building.health - amount);
   building.hitTimer = VISUAL_TIMING.hit;
-  if (building.health > 0) return;
+  if (building.health > 0 || !state.buildings.includes(building)) return;
+  if (building.kind === 'hut') {
+    for (const chest of state.buildings.filter((entry) => entry.hutId === building.id)) {
+      damageBuilding(state, chest, chest.health);
+    }
+  }
+  spillStorage(state, building);
   state.buildings.splice(state.buildings.indexOf(building), 1);
   if (state.player.shelterId === building.id) state.player.shelterId = null;
-  building.storage?.slots.forEach((slot, index) => {
-    if (!slot) return;
-    const angle = index * 2.4;
-    dropItem(state, slot.item, slot.count, building.x + Math.cos(angle) * 12,
-      building.y + Math.sin(angle) * 12, slot.expiresAt);
-  });
   state.events.push({ type: 'break', kind: building.kind, x: building.x, y: building.y });
 }

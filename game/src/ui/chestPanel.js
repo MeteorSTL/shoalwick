@@ -1,4 +1,4 @@
-// The Sea Chest panel: twelve brass slots above the hotbar while a chest is open and in reach.
+// The hut's shared store (8 slots, +4 per attached Sea Chest), shown above the hotbar while open and in reach.
 // Click a chest slot to take its stack; click a hotbar slot to stow that stack in the chest.
 
 import { drawBrassPanel, drawItemIcon } from '../render/hud.js';
@@ -39,7 +39,7 @@ export function drawChestPanel(ctx, view, chest) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFD98A';
-  ctx.fillText('SEA CHEST', layout.x + 14, layout.y + 18);
+  ctx.fillText(chest.kind === 'hut' ? `HUT STORAGE · ${chest.storage.slots.length} SLOTS` : 'SEA CHEST', layout.x + 14, layout.y + 18);
   ctx.textAlign = 'right';
   ctx.font = '12px "Trebuchet MS", "Segoe UI", sans-serif';
   ctx.fillStyle = '#CFE0DC';

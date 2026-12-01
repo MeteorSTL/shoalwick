@@ -78,7 +78,8 @@ export function ingestEvents(sys, state, cam = null) {
         burst(sys, p.x, p.y - 4, 9, '#8CF0A4', 14, 42, 2, 3.5, 0.35, 0.65, -35);
         addFloatingText(sys, p.x, p.y - 18, ev.amount ? `+${Math.round(ev.amount)} HP` : '+HEALTH', '#96F5AC');
         break;
-      case 'bait': burst(sys, ev.x, ev.y, 6, '#96DAE6', 16, 48, 1.8, 3.2, 0.22, 0.42, 30); addFloatingText(sys, ev.x, ev.y - 12, 'BAIT TOSSED', '#AEEAF5'); break;
+      case 'bait': burst(sys, ev.x, ev.y, 7, '#F2CE74', 16, 50, 1.8, 3.2, 0.22, 0.44, 25); addFloatingText(sys, ev.x, ev.y - 12, 'LURE PLACED', '#FFE499'); break;
+      case 'drop': burst(sys, ev.x ?? p.x, ev.y ?? p.y, 5, '#C8B89A', 12, 36, 1.6, 2.8, 0.2, 0.38, 35); addFloatingText(sys, ev.x ?? p.x, (ev.y ?? p.y) - 12, 'DROPPED', '#E0D2B4'); break;
       case 'baitFeed': burst(sys, ev.x, ev.y, 6, '#7EF2E6', 18, 52, 1.6, 3, 0.2, 0.4); break;
       case 'spoil': burst(sys, p.x, p.y - 6, 7, '#89B86A', 12, 36, 2.2, 4, 0.4, 0.7, -20); addFloatingText(sys, p.x, p.y - 20, 'FISH SPOILED', '#B5D98C'); break;
       case 'boarCharge': burst(sys, ev.x, ev.y, 9, '#C9A87C', 28, 86, 2.2, 4.4, 0.25, 0.5, 25); if (cam) addCameraShake(cam, 4); break;

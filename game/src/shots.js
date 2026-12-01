@@ -216,6 +216,7 @@ function craftScene(seed, view) {
   const d = settle(createDirector(snowySeed(seed, 2), view));
   waitUntil(d, at(2, 'day', 0.75));
   craftAndPlace(d, 'hut', -58, -50);
+  craftAndPlace(d, 'chest', 0, -22);
   craftAndPlace(d, 'snare', 66, 30);
   stock(d.state, 'wood', 6);
   stock(d.state, 'stone', 4);

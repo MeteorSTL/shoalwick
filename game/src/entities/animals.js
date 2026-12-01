@@ -1,7 +1,8 @@
-import { STEP, WILDLIFE } from '../config.js';
+import { BAIT, STEP, WILDLIFE } from '../config.js';
 import { createRng } from '../rng.js';
 import { isWalkable, tileAt, tileCenter } from '../world/terrain.js';
 import { overlaps } from '../systems/building.js';
+import { feedOnBait, findBait } from '../systems/bait.js';
 import { updateSnared } from '../systems/snare.js';
 import { damagePlayer } from '../systems/survival.js';
 import { moveBody } from './player.js';
@@ -50,6 +51,20 @@ export function updateAnimals(state) {
       continue;
     }
     const spec = WILDLIFE[animal.kind];
+    const bait = animal.tellTimer <= 0 && animal.chargeFor <= 0 && findBait(state, animal);
+    if (bait) {
+      const dx = bait.x - animal.x;
+      const dy = bait.y - animal.y;
+      animal.angle = Math.atan2(dy, dx);
+      if (Math.hypot(dx, dy) <= BAIT.feedRadius) {
+        animal.aiState = 'feed';
+        feedOnBait(state, bait, animal.id);
+      } else {
+        animal.aiState = 'lured';
+        moveAnimal(state, animal, (spec.pace + spec.flee) / 2);
+      }
+      continue;
+    }
     const awayX = animal.x - state.player.x;
     const awayY = animal.y - state.player.y;
     const keeperDistance = Math.hypot(awayX, awayY);
@@ -65,12 +80,15 @@ export function updateAnimals(state) {
       animal.angle += (random() - 0.5) * Math.PI * 1.45;
       animal.turnAt = state.time.elapsed + 1.4 + random() * 2.1;
     }
-    const distance = (fleeing ? spec.flee : spec.pace) * STEP;
-    const dx = Math.cos(animal.angle) * distance;
-    const dy = Math.sin(animal.angle) * distance;
-    if (moveBody(state, animal, dx, dy) || moveBody(state, animal, -dy, dx)) continue;
-    moveBody(state, animal, dy, -dx);
+    moveAnimal(state, animal, fleeing ? spec.flee : spec.pace);
   }
+}
+
+function moveAnimal(state, animal, speed) {
+  const dx = Math.cos(animal.angle) * speed * STEP;
+  const dy = Math.sin(animal.angle) * speed * STEP;
+  if (moveBody(state, animal, dx, dy) || moveBody(state, animal, -dy, dx)) return;
+  moveBody(state, animal, dy, -dx);
 }
 
 function updateBoarCharge(state, animal, tuning, keeperDistance) {

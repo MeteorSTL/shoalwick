@@ -1,7 +1,7 @@
 import { RESOURCES, STEP, VISUAL_TIMING } from '../config.js';
 import { createRng } from '../rng.js';
-import { tileAt, tileCenter } from './terrain.js';
-import { addItem, countItem } from '../systems/inventory.js';
+import { isWalkable, tileAt, tileCenter } from './terrain.js';
+import { addItem, countItem, takeStack } from '../systems/inventory.js';
 
 const starterNodes = [
   ['wood', -2, -1], ['wood', 1, -2], ['stone', 2, 0], ['stone', -3, 1],
@@ -84,10 +84,35 @@ export function dropMistglass(state, x, y) {
 }
 
 export function dropItem(state, kind, count, x, y, expiresAt) {
-  state.resources.push({
+  const resource = {
     id: state.nextId++, kind, x, y, remaining: count, capacity: count,
     regrowAt: null, wobbleTimer: 0, loose: true, expiresAt,
-  });
+  };
+  state.resources.push(resource);
+  return resource;
+}
+
+export function dropInventoryStack(state, slot = state.inventory.selected) {
+  const stack = takeStack(state.inventory, slot);
+  if (!stack) return 'emptySlot';
+  const { item, count, expiresAt } = stack;
+  const { x, y } = dropPoint(state);
+  const { id } = dropItem(state, item, count, x, y, expiresAt);
+  state.events.push({ type: 'drop', id, item, count, x, y });
+  return null;
+}
+
+function dropPoint(state) {
+  const { x, y, facingX, facingY } = state.player;
+  const heading = Math.atan2(facingY, facingX);
+  for (let index = 0; index < 8; index += 1) {
+    const angle = heading + index * Math.PI / 4;
+    const point = { x: x + Math.cos(angle) * 42, y: y + Math.sin(angle) * 42 };
+    if (isWalkable(state.world, point.x, point.y, 4) &&
+        !state.buildings.some((building) => distanceBetween(building, point) < building.radius + 6) &&
+        !state.resources.some((resource) => resource.remaining > 0 && distanceBetween(resource, point) < 14)) return point;
+  }
+  return { x, y };
 }
 
 export function gatherResource(state, resource) {
