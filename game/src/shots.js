@@ -148,10 +148,12 @@ function coverScene(seed, view) {
   craftAndPlace(d, 'lantern', -70, -18);
   craftAndPlace(d, 'dryingRack', -30, 58);
   walkTo(d, home.x + 64, home.y, 120);
-  // An arc of stakes on the seaward side, every site inside the keeper's reach (82 px).
-  for (const [dx, dy] of [[62, -44], [72, 0], [62, 44]]) craftAndPlace(d, 'palisade', dx, dy);
-  // Stake beds in the gaps between the stakes: the trap a lurker must cross to reach the fire.
-  for (const [dx, dy] of [[40, -70], [44, 66]]) craftAndPlace(d, 'stakeBed', dx, dy);
+  // A curved wall on the seaward side: posts close enough to join (72 px), a gate at its middle,
+  // every site inside the keeper's reach (82 px).
+  for (const [dx, dy] of [[40, -66], [60, -34], [60, 34], [40, 66]]) craftAndPlace(d, 'palisade', dx, dy);
+  craftAndPlace(d, 'gate', 64, 0);
+  // Stake beds just outside the gate: the trap a lurker must cross to reach the fire.
+  for (const [dx, dy] of [[80, -16], [80, 18]]) craftAndPlace(d, 'stakeBed', dx, dy);
   walkTo(d, home.x, home.y, 120);
   stock(d.state, 'spear', 3);
   stock(d.state, 'wood', 5);
